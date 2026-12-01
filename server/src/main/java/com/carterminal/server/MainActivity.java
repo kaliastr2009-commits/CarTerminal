@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
     }
     public void onCreate(Bundle b) {
         super.onCreate(b);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         store=new PairingStore(this);
         LinearLayout l=new LinearLayout(this);
         l.setOrientation(1); l.setPadding(20,12,20,12);
@@ -45,6 +46,13 @@ public class MainActivity extends Activity {
         restore.setOnClickListener(v->setPhoneRotation(false));
         Button quality=new Button(this);quality.setText("Качество трансляции");l.addView(quality);
         quality.setOnClickListener(v->{VideoSettings settings=new VideoSettings(this);new AlertDialog.Builder(this).setTitle("Качество изображения").setSingleChoiceItems(VideoSettings.LABELS,settings.preset(),(dialog,which)->{settings.save(which);dialog.dismiss();Toast.makeText(this,"Применится при следующем подключении",Toast.LENGTH_LONG).show();}).setNegativeButton("Отмена",null).show();});
+        Button batteryPolicy=new Button(this);batteryPolicy.setText("Защита от энергосбережения");l.addView(batteryPolicy);
+        batteryPolicy.setOnClickListener(v->{
+            PowerManager pm=getSystemService(PowerManager.class);
+            new AlertDialog.Builder(this).setTitle("Работа без сна").setMessage((pm.isIgnoringBatteryOptimizations(getPackageName())?"Исключение Android включено.":"Исключение Android не включено.")+" В MIUI дополнительно выберите для CarTerminal режим Без ограничений.").setPositiveButton("Настройки",(d,w)->{
+                try{startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}
+            }).setNegativeButton("Закрыть",null).show();
+        });
         initCarMode(l);
         initUpdates(l);
         refresh();
