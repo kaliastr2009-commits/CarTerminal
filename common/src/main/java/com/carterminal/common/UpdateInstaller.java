@@ -9,7 +9,14 @@ public final class UpdateInstaller {
     public static boolean canInstall(Context context){
         return context.getPackageManager().canRequestPackageInstalls();
     }
-    public static int install(Context context,File apk)throws Exception{
+    public static boolean hasPendingSession(Context context){
+        for(PackageInstaller.SessionInfo info:context.getPackageManager().getPackageInstaller().getMySessions()){
+            if(context.getPackageName().equals(info.getAppPackageName()))return true;
+        }
+        return false;
+    }
+    public static synchronized int install(Context context,File apk)throws Exception{
+        if(hasPendingSession(context))throw new IOException("Установка уже ожидает завершения");
         UpdateVerifier.verify(context,apk);
         if(!canInstall(context))throw new SecurityException("Разрешите установку обновлений");
         PackageInstaller installer=context.getPackageManager().getPackageInstaller();
