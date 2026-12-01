@@ -11,6 +11,10 @@ public class MainActivity extends Activity {
     private PairingStore store;
     private TextView status;
     private Button start;
+    private UpdateScheduler updateScheduler;
+    private UpdateCoordinator updateCoordinator;
+    private TextView updateStatus;
+    private ProgressBar updateProgress;
     private void refresh() {
         status.setText(store.isPaired()?"Магнитола сопряжена":"Магнитола не сопряжена");
         start.setEnabled(store.isPaired());
@@ -32,7 +36,24 @@ public class MainActivity extends Activity {
         start.setOnClickListener(v->{if(store.isPaired()&&pairing==null)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
         Button stop=new Button(this); stop.setText("Остановить трансляцию"); l.addView(stop);
         stop.setOnClickListener(v->stopService(new Intent(this,Capture.class)));
+        initUpdates(l);
         refresh();
+    }
+    private void initUpdates(LinearLayout layout){
+        updateCoordinator=new UpdateCoordinator(this);
+        updateStatus=new TextView(this);updateStatus.setText("Автообновление");layout.addView(updateStatus);
+        updateProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        updateProgress.setMax(100);layout.addView(updateProgress);
+        UpdateCoordinator.Listener listener=new UpdateCoordinator.Listener(){
+            public void onStatus(String message){runOnUiThread(()->{if(!isDestroyed())updateStatus.setText(message);});}
+            public void onProgress(int percent){runOnUiThread(()->{if(!isDestroyed())updateProgress.setProgress(percent);});}
+        };
+        updateScheduler=new UpdateScheduler(()->{
+            if(store.isPaired())updateCoordinator.prepare(store.getFingerprint(),listener);
+        },error->listener.onStatus("Обновление отложено: "+error.getMessage()));
+        Button check=new Button(this);check.setText("Проверить обновления");layout.addView(check);
+        check.setOnClickListener(v->updateScheduler.checkNow());
+        updateScheduler.start();
     }
     private void startPairing() {
         stopPairing();
@@ -59,5 +80,5 @@ public class MainActivity extends Activity {
         if(r==1&&c==RESULT_OK&&d!=null&&store.isPaired())
             startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",store.getFingerprint()));
     }
-    protected void onDestroy(){stopPairing();super.onDestroy();}
+    protected void onDestroy(){if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
 }
