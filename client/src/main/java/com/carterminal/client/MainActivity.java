@@ -39,7 +39,9 @@ public class MainActivity extends Activity {
  }
  private boolean installingUpdate;
  private void installTerminalUpdate(){
- if(installingUpdate||videoMode)return;
+ if(videoMode)return;
+ if(installingUpdate&&!UpdateInstaller.hasPendingSession(this))installingUpdate=false;
+ if(installingUpdate)return;
  File apk=new File(getFilesDir(),"updates/client.apk");
  if(!apk.isFile()){status.setText("Обновление ещё не получено");return;}
  new AlertDialog.Builder(this).setTitle("Обновление CarTerminal")
