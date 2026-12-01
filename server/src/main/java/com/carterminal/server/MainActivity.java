@@ -15,7 +15,7 @@ public class MainActivity extends Activity {
     private UpdateCoordinator updateCoordinator;
     private TextView updateStatus;
     private ProgressBar updateProgress;
-    private volatile boolean updateApproved;
+    private volatile boolean updateApproved,retryRequested;
     private void refresh() {
         status.setText(store.isPaired()?"Магнитола сопряжена":"Магнитола не сопряжена");
         start.setEnabled(store.isPaired()&&!updateApproved);
@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
         start.setOnClickListener(v->{if(store.isPaired()&&pairing==null&&!updateApproved)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
         Button stop=new Button(this); stop.setText("Остановить трансляцию"); l.addView(stop);
         stop.setOnClickListener(v->stopService(new Intent(this,Capture.class)));
+        Button resume=new Button(this);resume.setText("Восстановить трансляцию");l.addView(resume);
+        resume.setOnClickListener(v->{if(store.isPaired()&&!updateApproved&&pairing==null)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
         initUpdates(l);
         refresh();
     }
@@ -54,7 +56,7 @@ public class MainActivity extends Activity {
         },error->listener.onStatus("Обновление отложено: "+error.getMessage()));
         Button check=new Button(this);check.setText("Проверить обновления");layout.addView(check);
         check.setOnClickListener(v->updateScheduler.checkNow());
-        Button install=new Button(this);install.setText("Обновить устройства");layout.addView(install);
+        Button install=new Button(this);install.setText("Обновить устройства / повторить");layout.addView(install);
         install.setOnClickListener(v->{
             if(!store.isPaired()||pairing!=null||updateApproved||updateScheduler.isRunning())return;
             if(getSharedPreferences("update_state",MODE_PRIVATE).getLong("target_version",0)<=0){updateStatus.setText("Сначала проверьте обновления");return;}
@@ -65,19 +67,21 @@ public class MainActivity extends Activity {
                 .setMessage("Убедитесь, что автомобиль припаркован. Трансляция будет остановлена.")
                 .setNegativeButton("Отмена",null).setPositiveButton("Обновить",(dialog,which)->{
                     if(!store.isPaired()||pairing!=null)return;
-                    stopService(new Intent(this,Capture.class));updateApproved=true;start.setEnabled(false);updateScheduler.checkNow();
+                    getSharedPreferences("update_state",MODE_PRIVATE).edit().putBoolean("resume_capture",true).apply();
+                    stopService(new Intent(this,Capture.class));updateApproved=true;retryRequested=true;start.setEnabled(false);updateScheduler.setFastMode(true);
                 }).show();
         });
         Button cancel=new Button(this);cancel.setText("Отменить дальнейшее обновление");layout.addView(cancel);
-        cancel.setOnClickListener(v->{updateApproved=false;updateStatus.setText("Дальнейшее обновление отменено; текущая операция может завершиться");refresh();});
+        cancel.setOnClickListener(v->{updateApproved=false;retryRequested=false;updateScheduler.setFastMode(false);updateStatus.setText("Дальнейшее обновление отменено; текущая операция может завершиться");refresh();});
         updateScheduler.start();
     }
     private void runUpdateCycle(UpdateCoordinator.Listener listener)throws Exception{
         if(!store.isPaired())return;
         String fingerprint=store.getFingerprint();
         if(updateApproved){
+            if(retryRequested){updateCoordinator.resetAttempts();retryRequested=false;}
             if(updateCoordinator.update(fingerprint,true,listener)){
-                updateApproved=false;runOnUiThread(()->{if(!isDestroyed())refresh();});
+                updateApproved=false;updateScheduler.setFastMode(false);runOnUiThread(()->{if(!isDestroyed())refresh();});
             }
         }else updateCoordinator.prepare(fingerprint,listener);
     }
@@ -104,8 +108,9 @@ public class MainActivity extends Activity {
     private void stopPairing(){if(pairing!=null){pairing.close();pairing=null;}}
     protected void onActivityResult(int r,int c,Intent d){
         super.onActivityResult(r,c,d);
-        if(r==1&&c==RESULT_OK&&d!=null&&store.isPaired()&&!updateApproved)
-            startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",store.getFingerprint()));
+        if(r==1&&c==RESULT_OK&&d!=null&&store.isPaired()&&!updateApproved){
+            getSharedPreferences("update_state",MODE_PRIVATE).edit().remove("resume_capture").apply();
+            startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",store.getFingerprint()));}
     }
 protected void onResume(){super.onResume();new Thread(()->{String message=UpdateStatus.describe(this,"server.apk");runOnUiThread(()->{if(!isDestroyed()&&updateStatus!=null&&!updateApproved&&(updateScheduler==null||!updateScheduler.isRunning()))updateStatus.setText(message);});}).start();}
         protected void onDestroy(){if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
