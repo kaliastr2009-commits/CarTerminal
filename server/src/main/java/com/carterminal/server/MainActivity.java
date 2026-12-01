@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
         landscape.setOnClickListener(v->setPhoneRotation(true));
         Button restore=new Button(this);restore.setText("Восстановить ориентацию телефона");l.addView(restore);
         restore.setOnClickListener(v->setPhoneRotation(false));
+        Button quality=new Button(this);quality.setText("Качество трансляции");l.addView(quality);
+        quality.setOnClickListener(v->{VideoSettings settings=new VideoSettings(this);new AlertDialog.Builder(this).setTitle("Качество изображения").setSingleChoiceItems(VideoSettings.LABELS,settings.preset(),(dialog,which)->{settings.save(which);dialog.dismiss();Toast.makeText(this,"Применится при следующем подключении",Toast.LENGTH_LONG).show();}).setNegativeButton("Отмена",null).show();});
         initCarMode(l);
         initUpdates(l);
         refresh();
