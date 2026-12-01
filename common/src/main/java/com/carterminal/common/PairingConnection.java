@@ -19,13 +19,11 @@ public final class PairingConnection {
         PairingWire.writeRound3(out,session.confirm(PairingWire.readRound2(in)));
         byte[] key = session.finish(PairingWire.readRound3(in));
         try {
-            String local = Identity.fingerprint();
-            out.writeUTF(local);
-            out.write(PairingCrypto.authenticate(key,role,local)); out.flush();
-            String remote = in.readUTF();
-            byte[] signature = new byte[32]; in.readFully(signature);
-            if (!PairingCrypto.verify(key,peer,remote,signature)) throw new SecurityException("Certificate authentication failed");
-            return remote;
+            byte[] secret = PairingCrypto.authenticate(key,"carterminal","tcp-v1");
+            StringBuilder hex = new StringBuilder();
+            for(byte b:secret)hex.append(String.format(java.util.Locale.US,"%02x",b&255));
+            Arrays.fill(secret,(byte)0);
+            return hex.toString();
         } finally { Arrays.fill(key,(byte)0); }
     }
 }
