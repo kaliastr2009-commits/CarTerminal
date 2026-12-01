@@ -61,6 +61,8 @@ public class MainActivity extends Activity {
     private void startCarMonitor(TextView battery){
         if(carMonitor!=null)carMonitor.close();
         CarSettings settings=new CarSettings(this);carParked=false;
+        Intent carService=new Intent(this,CarModeService.class);
+        if(settings.enabled())startForegroundService(carService);else stopService(carService);
         carMonitor=new PowerMonitor(this,settings.delay(),new PowerMonitor.Listener(){
             public void onBattery(boolean powered,int percent,float temperature){battery.setText((powered?"ACC: питание есть":"ACC: питание отсутствует")+" / "+percent+"% / "+temperature+" °C");}
             public void onAccChanged(boolean active){carParked=settings.enabled()&&!active;CarLog.add(MainActivity.this,active?"Power connected":"Power disconnected");if(active&&updateScheduler!=null)updateScheduler.checkNow();}
