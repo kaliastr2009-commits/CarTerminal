@@ -40,13 +40,7 @@ public class MainActivity extends Activity {
         stop.setOnClickListener(v->stopService(new Intent(this,Capture.class)));
         Button resume=new Button(this);resume.setText("Восстановить трансляцию");l.addView(resume);
         resume.setOnClickListener(v->{if(store.isPaired()&&!updateApproved&&pairing==null)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
-        Button landscape=new Button(this);landscape.setText("Горизонтальный режим телефона");l.addView(landscape);
-        landscape.setOnClickListener(v->{
-            if(!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));Toast.makeText(this,"Разрешите показ поверх приложений и повторите нажатие",Toast.LENGTH_LONG).show();return;}
-            startForegroundService(new Intent(this,RotationService.class));
-        });
-        Button restore=new Button(this);restore.setText("Восстановить ориентацию телефона");l.addView(restore);
-        restore.setOnClickListener(v->{stopService(new Intent(this,RotationService.class));setPhoneRotation(false);});
+        TextView orientation=new TextView(this);orientation.setText("Ориентация телефона управляется Android. Включите автоповорот, чтобы штатный рабочий стол и приложения поворачивались вместе с экраном.");l.addView(orientation);
         Button quality=new Button(this);quality.setText("Качество трансляции");l.addView(quality);
         quality.setOnClickListener(v->{VideoSettings settings=new VideoSettings(this);new AlertDialog.Builder(this).setTitle("Качество изображения").setSingleChoiceItems(VideoSettings.LABELS,settings.preset(),(dialog,which)->{settings.save(which);dialog.dismiss();Toast.makeText(this,"Применится при следующем подключении",Toast.LENGTH_LONG).show();}).setNegativeButton("Отмена",null).show();});
         Button batteryPolicy=new Button(this);batteryPolicy.setText("Защита от энергосбережения");l.addView(batteryPolicy);
@@ -59,25 +53,6 @@ public class MainActivity extends Activity {
         initCarMode(l);
         initUpdates(l);
         refresh();
-    }
-    private void setPhoneRotation(boolean landscape){
-        if(!Settings.System.canWrite(this)){
-            startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));
-            Toast.makeText(this,"Разрешите изменение системных настроек и повторите нажатие",Toast.LENGTH_LONG).show();return;
-        }
-        android.content.SharedPreferences prefs=getSharedPreferences("rotation_backup",MODE_PRIVATE);
-        try{
-            if(landscape){
-                if(!prefs.getBoolean("saved",false)){
-                    if(!prefs.edit().putInt("auto",Settings.System.getInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,1)).putInt("rotation",Settings.System.getInt(getContentResolver(),Settings.System.USER_ROTATION,0)).putBoolean("saved",true).commit())throw new IllegalStateException("Не удалось сохранить настройки");
-                }
-                if(!Settings.System.putInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,0)||!Settings.System.putInt(getContentResolver(),Settings.System.USER_ROTATION,1))throw new IllegalStateException("Система отклонила поворот");
-            }else if(prefs.getBoolean("saved",false)){
-                if(!Settings.System.putInt(getContentResolver(),Settings.System.USER_ROTATION,prefs.getInt("rotation",0))||!Settings.System.putInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,prefs.getInt("auto",1)))throw new IllegalStateException("Система отклонила восстановление");
-                prefs.edit().clear().apply();
-            }
-            Toast.makeText(this,landscape?"Горизонтальный режим задан":"Настройки ориентации восстановлены",Toast.LENGTH_SHORT).show();
-        }catch(Exception e){Toast.makeText(this,"Ошибка ориентации: "+e.getMessage(),Toast.LENGTH_LONG).show();}
     }
     private PowerMonitor carMonitor;
     private volatile boolean carParked;
