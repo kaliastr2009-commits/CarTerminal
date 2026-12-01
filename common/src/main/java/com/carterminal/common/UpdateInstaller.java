@@ -35,6 +35,7 @@ public final class UpdateInstaller {
             int flags=PendingIntent.FLAG_UPDATE_CURRENT;
             if(Build.VERSION.SDK_INT>=31)flags|=PendingIntent.FLAG_MUTABLE;
             PendingIntent callback=PendingIntent.getBroadcast(context,sessionId,result,flags);
+            if(!context.getSharedPreferences("update_state",Context.MODE_PRIVATE).edit().putString("local_install_state","installing").putInt("install_session_id",sessionId).commit())throw new IOException("Cannot persist install session");
             session.commit(callback.getIntentSender());committed=true;return sessionId;
         }finally{if(!committed)installer.abandonSession(sessionId);}
     }
