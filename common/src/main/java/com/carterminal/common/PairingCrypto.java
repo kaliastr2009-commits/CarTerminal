@@ -18,6 +18,11 @@ public final class PairingCrypto {
         mac.init(new SecretKeySpec(key, "HmacSHA256"));
         return mac.doFinal((role + ":" + fingerprint).getBytes(StandardCharsets.UTF_8));
     }
+    public static byte[] tcpSecret(byte[] key) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(key, "HmacSHA256"));
+        return mac.doFinal("CarTerminal-tcp-secret-v1".getBytes(StandardCharsets.UTF_8));
+    }
     public static boolean verify(byte[] key, String role, String fingerprint, byte[] received) throws Exception {
         return MessageDigest.isEqual(authenticate(key, role, fingerprint), received);
     }
