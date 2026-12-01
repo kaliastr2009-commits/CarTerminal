@@ -36,7 +36,12 @@ public final class UpdateCoordinator {
             long terminalVersion=server.queryVersion();
             if(terminalVersion>target)throw new SecurityException("Downgrade blocked");
             if(terminalVersion<target){
-                if(!"terminal_sent".equals(state.getString("stage",""))){
+                long now=System.currentTimeMillis();
+                long previous=state.getLong("terminal_attempt_time",0);
+                int attempts=state.getLong("terminal_attempt_target",0)==target?state.getInt("terminal_attempts",0):0;
+                if(attempts>=3){listener.onStatus("Лимит передач исчерпан; проверьте установку на магнитоле");return false;}
+                if(attempts==0||now<previous||now-previous>=300000L){
+                    if(!state.edit().putLong("terminal_attempt_target",target).putLong("terminal_attempt_time",now).putInt("terminal_attempts",attempts+1).commit())throw new IOException("Cannot save retry state");
                     listener.onStatus("Передача обновления на магнитолу");
                     server.sendUpdate(new File(directory,"client.apk"));
                     saveStage("terminal_sent");
@@ -45,7 +50,7 @@ public final class UpdateCoordinator {
                 return false;
             }
         }
-        saveStage("terminal_confirmed");
+        if(!"phone_installing".equals(state.getString("stage","")))saveStage("terminal_confirmed");
         long installed=UpdateVerifier.installedVersion(context);
         if(installed>target)throw new SecurityException("Downgrade blocked");
         if(installed==target){
@@ -53,6 +58,8 @@ public final class UpdateCoordinator {
         }
         File phoneApk=new File(directory,"server.apk");
         if(UpdateVerifier.verify(context,phoneApk)!=target)throw new SecurityException("Version mismatch");
+        if(UpdateInstaller.hasPendingSession(context)){listener.onStatus("Ожидание завершения установки телефона");return false;}
+        if("phone_installing".equals(state.getString("stage",""))){listener.onStatus("Проверьте результат установки телефона");return false;}
         listener.onStatus("Обновление телефона");
         saveStage("phone_installing");
         try{UpdateInstaller.install(context,phoneApk);}
