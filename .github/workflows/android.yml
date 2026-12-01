@@ -31,3 +31,29 @@ jobs:
             server/build/outputs/apk/debug/*.apk
             client/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Prepare signed update assets
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE_B64: ${{ secrets.CARTERMINAL_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.CARTERMINAL_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.CARTERMINAL_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CARTERMINAL_KEY_ALIAS }}
+        run: |
+          set -eu
+          test -n "$KEYSTORE_B64"
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/carterminal.jks"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/carterminal.jks"
+          mkdir -p dist
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          for role in server client; do
+            "$tools/apksigner" sign --ks "$RUNNER_TEMP/carterminal.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "dist/$role.apk" "$role/build/outputs/apk/debug/$role-debug.apk"
+            "$tools/apksigner" verify --verbose "dist/$role.apk"
+          done
+          python3 scripts/update_manifest.py dist 2 v0.2.0
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: CarTerminal-signed
+          path: dist/
+          if-no-files-found: error
