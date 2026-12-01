@@ -28,7 +28,7 @@ public final class UpdateManifest {
         if(manifest.getLong("versionCode")<=0)throw new IOException("Invalid version");
         if(!release.getString("tag_name").equals(manifest.getString("releaseTag")))throw new IOException("Release mismatch");
         JSONObject files=manifest.getJSONObject("files");
-        String[] names={"CarTerminal-Server.apk","CarTerminal-Client.apk"};
+        String[] names={"server.apk","client.apk"};
         for(String name:names){
             ReleaseChecker.findAsset(release,name);
             JSONObject file=files.getJSONObject(name);
