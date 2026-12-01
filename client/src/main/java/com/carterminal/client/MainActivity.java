@@ -14,6 +14,8 @@ public class MainActivity extends Activity {
  pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
  pin.setTextSize(28);pin.setGravity(Gravity.CENTER);l.addView(pin);
  pin.setVisibility(pairingClient.isPaired()?View.GONE:View.VISIBLE);
+ Button update=new Button(this);update.setText("Установить обновление");l.addView(update);
+ update.setOnClickListener(v->installTerminalUpdate());
  Button connect=new Button(this);connect.setText("Подключиться");l.addView(connect);
  Button reset=new Button(this);reset.setText("Сбросить сопряжение");l.addView(reset);
  reset.setOnClickListener(v->{if(pairingBusy)return;stop();pairingClient.reset();setup();});
@@ -34,6 +36,30 @@ public class MainActivity extends Activity {
  });
  }).start();
  });
+ }
+ private boolean installingUpdate;
+ private void installTerminalUpdate(){
+ if(installingUpdate||videoMode)return;
+ File apk=new File(getFilesDir(),"updates/client.apk");
+ if(!apk.isFile()){status.setText("Обновление ещё не получено");return;}
+ new AlertDialog.Builder(this).setTitle("Обновление CarTerminal")
+ .setMessage("Устанавливайте обновление только на припаркованном автомобиле.")
+ .setNegativeButton("Отмена",null).setPositiveButton("Установить",(dialog,which)->{
+ if(installingUpdate||videoMode)return;
+ stop();
+ if(!UpdateInstaller.canInstall(this)){
+ startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:"+getPackageName())));return;
+ }
+ installingUpdate=true;
+ new Thread(()->{
+ try{
+ new UpdateEndpoint(this).installPrepared();
+ runOnUiThread(()->{if(!isDestroyed())status.setText("Запущена установка обновления");});
+ }catch(Exception e){
+ runOnUiThread(()->{installingUpdate=false;if(!isDestroyed())status.setText("Ошибка обновления: "+e.getMessage());});
+ }
+ }).start();
+ }).show();
  }
  void connectSaved(){
  String h=pairingClient.getPhoneAddress();
