@@ -1,5 +1,6 @@
 package com.carterminal.client;
-import android.app.*;import android.os.*;import android.view.*;import android.widget.*;import android.media.*;import android.graphics.RectF;import java.io.*;import java.net.*;import java.nio.*;import java.util.concurrent.*;import javax.net.ssl.*;import com.carterminal.common.*;
+import android.app.*;
+import android.content.Intent;import android.os.*;import android.view.*;import android.widget.*;import android.media.*;import android.graphics.RectF;import java.io.*;import java.net.*;import java.nio.*;import java.util.concurrent.*;import javax.net.ssl.*;import com.carterminal.common.*;
 public class MainActivity extends Activity {
  private TerminalUpdateWorker updateWorker;
  EditText pin; boolean pairingBusy; boolean videoMode; PairingClient pairingClient;TextView status;FrameLayout root,canvas;SurfaceView video;volatile SSLSocket socket;volatile DataOutputStream out;volatile boolean running;volatile int generation;Thread worker;ScheduledExecutorService tx;int vw,vh;float x,y;long down;boolean gesture;
