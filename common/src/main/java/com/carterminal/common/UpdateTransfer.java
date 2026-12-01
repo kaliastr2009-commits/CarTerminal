@@ -2,15 +2,15 @@ package com.carterminal.common;
 import android.content.Context;
 import java.io.*;
 import java.security.MessageDigest;
-import javax.net.ssl.SSLSocket;
+import java.net.Socket;
 public final class UpdateTransfer {
     public static final int PORT=8767;
     private static final int MAGIC=0x43545550;
     private static final long MAX_SIZE=128L*1024*1024;
-    public static void send(SSLSocket socket,File apk)throws Exception{
+    public static void send(Socket socket,File apk)throws Exception{
         long size=apk.length();
         if(size<=0||size>MAX_SIZE)throw new IOException("Invalid APK size");
-        socket.setSoTimeout(30000);socket.startHandshake();
+        socket.setSoTimeout(30000);
         DataOutputStream out=new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
         out.writeInt(MAGIC);out.writeLong(size);out.write(hash(apk));
         try(FileInputStream in=new FileInputStream(apk)){
@@ -20,8 +20,8 @@ public final class UpdateTransfer {
         out.flush();
         if(!new DataInputStream(socket.getInputStream()).readBoolean())throw new IOException("TEYES rejected update");
     }
-    public static long receive(Context context,SSLSocket socket,File destination)throws Exception{
-        socket.setSoTimeout(30000);socket.startHandshake();
+    public static long receive(Context context,Socket socket,File destination)throws Exception{
+        socket.setSoTimeout(30000);
         DataInputStream in=new DataInputStream(new BufferedInputStream(socket.getInputStream()));
         DataOutputStream out=new DataOutputStream(socket.getOutputStream());
         File temp=new File(destination.getPath()+".part");
