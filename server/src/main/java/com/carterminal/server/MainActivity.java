@@ -41,9 +41,12 @@ public class MainActivity extends Activity {
         Button resume=new Button(this);resume.setText("Восстановить трансляцию");l.addView(resume);
         resume.setOnClickListener(v->{if(store.isPaired()&&!updateApproved&&pairing==null)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
         Button landscape=new Button(this);landscape.setText("Горизонтальный режим телефона");l.addView(landscape);
-        landscape.setOnClickListener(v->setPhoneRotation(true));
+        landscape.setOnClickListener(v->{
+            if(!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));Toast.makeText(this,"Разрешите показ поверх приложений и повторите нажатие",Toast.LENGTH_LONG).show();return;}
+            startForegroundService(new Intent(this,RotationService.class));
+        });
         Button restore=new Button(this);restore.setText("Восстановить ориентацию телефона");l.addView(restore);
-        restore.setOnClickListener(v->setPhoneRotation(false));
+        restore.setOnClickListener(v->{stopService(new Intent(this,RotationService.class));setPhoneRotation(false);});
         Button quality=new Button(this);quality.setText("Качество трансляции");l.addView(quality);
         quality.setOnClickListener(v->{VideoSettings settings=new VideoSettings(this);new AlertDialog.Builder(this).setTitle("Качество изображения").setSingleChoiceItems(VideoSettings.LABELS,settings.preset(),(dialog,which)->{settings.save(which);dialog.dismiss();Toast.makeText(this,"Применится при следующем подключении",Toast.LENGTH_LONG).show();}).setNegativeButton("Отмена",null).show();});
         Button batteryPolicy=new Button(this);batteryPolicy.setText("Защита от энергосбережения");l.addView(batteryPolicy);
