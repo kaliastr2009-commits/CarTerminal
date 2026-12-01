@@ -39,9 +39,32 @@ public class MainActivity extends Activity {
         stop.setOnClickListener(v->stopService(new Intent(this,Capture.class)));
         Button resume=new Button(this);resume.setText("Восстановить трансляцию");l.addView(resume);
         resume.setOnClickListener(v->{if(store.isPaired()&&!updateApproved&&pairing==null)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
+        Button landscape=new Button(this);landscape.setText("Горизонтальный режим телефона");l.addView(landscape);
+        landscape.setOnClickListener(v->setPhoneRotation(true));
+        Button restore=new Button(this);restore.setText("Восстановить ориентацию телефона");l.addView(restore);
+        restore.setOnClickListener(v->setPhoneRotation(false));
         initCarMode(l);
         initUpdates(l);
         refresh();
+    }
+    private void setPhoneRotation(boolean landscape){
+        if(!Settings.System.canWrite(this)){
+            startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));
+            Toast.makeText(this,"Разрешите изменение системных настроек и повторите нажатие",Toast.LENGTH_LONG).show();return;
+        }
+        android.content.SharedPreferences prefs=getSharedPreferences("rotation_backup",MODE_PRIVATE);
+        try{
+            if(landscape){
+                if(!prefs.getBoolean("saved",false)){
+                    if(!prefs.edit().putInt("auto",Settings.System.getInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,1)).putInt("rotation",Settings.System.getInt(getContentResolver(),Settings.System.USER_ROTATION,0)).putBoolean("saved",true).commit())throw new IllegalStateException("Не удалось сохранить настройки");
+                }
+                if(!Settings.System.putInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,0)||!Settings.System.putInt(getContentResolver(),Settings.System.USER_ROTATION,1))throw new IllegalStateException("Система отклонила поворот");
+            }else if(prefs.getBoolean("saved",false)){
+                if(!Settings.System.putInt(getContentResolver(),Settings.System.USER_ROTATION,prefs.getInt("rotation",0))||!Settings.System.putInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,prefs.getInt("auto",1)))throw new IllegalStateException("Система отклонила восстановление");
+                prefs.edit().clear().apply();
+            }
+            Toast.makeText(this,landscape?"Горизонтальный режим задан":"Настройки ориентации восстановлены",Toast.LENGTH_SHORT).show();
+        }catch(Exception e){Toast.makeText(this,"Ошибка ориентации: "+e.getMessage(),Toast.LENGTH_LONG).show();}
     }
     private PowerMonitor carMonitor;
     private volatile boolean carParked;
