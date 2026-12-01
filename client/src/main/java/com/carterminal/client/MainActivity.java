@@ -1,8 +1,9 @@
 package com.carterminal.client;
 import android.app.*;import android.os.*;import android.view.*;import android.widget.*;import android.media.*;import android.graphics.RectF;import java.io.*;import java.net.*;import java.nio.*;import java.util.concurrent.*;import javax.net.ssl.*;import com.carterminal.common.*;
 public class MainActivity extends Activity {
+ private TerminalUpdateWorker updateWorker;
  EditText pin; boolean pairingBusy; boolean videoMode; PairingClient pairingClient;TextView status;FrameLayout root,canvas;SurfaceView video;volatile SSLSocket socket;volatile DataOutputStream out;volatile boolean running;volatile int generation;Thread worker;ScheduledExecutorService tx;int vw,vh;float x,y;long down;boolean gesture;
- public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);root=new FrameLayout(this);setContentView(root);pairingClient=new PairingClient(this);setup();if(pairingClient.isPaired())connectSaved();}
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);root=new FrameLayout(this);setContentView(root);pairingClient=new PairingClient(this);updateWorker=new TerminalUpdateWorker(this);updateWorker.start();setup();if(pairingClient.isPaired())connectSaved();}
  void setup(){
  videoMode=false;root.removeAllViews();
  LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(16,12,16,12);
@@ -46,5 +47,5 @@ public class MainActivity extends Activity {
  boolean touch(MotionEvent e){if(out==null||vw<=0||vh<=0)return true;float l=video.getLeft(),t=video.getTop(),w=video.getWidth(),h=video.getHeight();if(w<=0||h<=0)return true;float a=(e.getX()-l)/w,b=(e.getY()-t)/h;boolean inside=a>=0&&a<=1&&b>=0&&b<=1;switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:gesture=inside;x=a;y=b;down=SystemClock.uptimeMillis();break;case MotionEvent.ACTION_POINTER_DOWN:case MotionEvent.ACTION_CANCEL:gesture=false;break;case MotionEvent.ACTION_UP:if(gesture&&inside){byte[] data=ByteBuffer.allocate(20).putFloat(x).putFloat(y).putFloat(a).putFloat(b).putInt((int)Math.min(1500,SystemClock.uptimeMillis()-down)).array();DataOutputStream o=out;ScheduledExecutorService q=tx;if(o!=null&&q!=null&&!q.isShutdown())try{q.execute(()->{try{if(out==o)Wire.send(o,Wire.GESTURE,data);}catch(Exception ex){closeSocket();}});}catch(RejectedExecutionException ignored){}}gesture=false;break;}return true;}
  void closeSocket(){SSLSocket s=socket;if(s!=null)try{s.close();}catch(Exception ignored){}}
  void stop(){running=false;generation++;gesture=false;out=null;closeSocket();if(tx!=null)tx.shutdownNow();if(worker!=null)worker.interrupt();vw=vh=0;}
- public void onBackPressed(){stop();setup();}protected void onStop(){stop();super.onStop();}protected void onRestart(){super.onRestart();if(videoMode&&pairingClient.isPaired()){setup();connectSaved();}}protected void onDestroy(){stop();super.onDestroy();}
+ public void onBackPressed(){stop();setup();}protected void onStop(){stop();super.onStop();}protected void onRestart(){super.onRestart();if(videoMode&&pairingClient.isPaired()){setup();connectSaved();}}protected void onDestroy(){if(updateWorker!=null)updateWorker.close();stop();super.onDestroy();}
 }
