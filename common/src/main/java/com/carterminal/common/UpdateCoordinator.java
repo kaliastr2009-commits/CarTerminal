@@ -59,12 +59,18 @@ public final class UpdateCoordinator {
         File phoneApk=new File(directory,"server.apk");
         if(UpdateVerifier.verify(context,phoneApk)!=target)throw new SecurityException("Version mismatch");
         if(UpdateInstaller.hasPendingSession(context)){listener.onStatus("Ожидание завершения установки телефона");return false;}
-        if("phone_installing".equals(state.getString("stage",""))){listener.onStatus("Проверьте результат установки телефона");return false;}
+        if("phone_installing".equals(state.getString("stage",""))){listener.onStatus("failed".equals(state.getString("local_install_state",""))?"Установка отменена или завершилась ошибкой. Подтвердите повторную попытку.":"Проверьте результат установки телефона");return false;}
         listener.onStatus("Обновление телефона");
         saveStage("phone_installing");
         try{UpdateInstaller.install(context,phoneApk);}
         catch(Exception e){saveStage("terminal_confirmed");throw e;}
         return false;
+    }
+    public synchronized void resetAttempts()throws IOException{
+        if(UpdateInstaller.hasPendingSession(context))throw new IOException("Установка ещё выполняется");
+        SharedPreferences.Editor edit=state.edit().remove("terminal_attempts").remove("terminal_attempt_time").remove("terminal_attempt_target");
+        if("phone_installing".equals(state.getString("stage","")))edit.putString("stage","terminal_confirmed");
+        if(!edit.commit())throw new IOException("Cannot reset update attempts");
     }
     private void saveStage(String stage)throws IOException{
         if(!state.edit().putString("stage",stage).commit())throw new IOException("Cannot save update state");
