@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.carterminal.server'; compileSdk 35
- defaultConfig { minSdk 26; targetSdk 32; applicationId 'com.carterminal.server'; versionCode 3; versionName '0.3.0' }
+ defaultConfig { minSdk 26; targetSdk 32; applicationId 'com.carterminal.server'; versionCode 4; versionName '0.3.1' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { implementation project(':common') }
