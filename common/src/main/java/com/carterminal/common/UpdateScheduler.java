@@ -12,6 +12,8 @@ public final class UpdateScheduler implements AutoCloseable {
     private final ErrorListener errors;
     private ScheduledFuture<?> pending;
     private boolean started,closed;
+    private volatile boolean fastMode;
+    public synchronized void setFastMode(boolean enabled){fastMode=enabled;checkNow();}
     public UpdateScheduler(Task task,ErrorListener errors){this.task=task;this.errors=errors;}
     public synchronized void start(){if(closed||started)return;started=true;schedule(0);}
     public synchronized void checkNow(){
@@ -20,7 +22,7 @@ public final class UpdateScheduler implements AutoCloseable {
     }
     private synchronized void schedule(long minutes){
         if(closed||!started)return;
-        pending=executor.schedule(this::execute,minutes,TimeUnit.MINUTES);
+        pending=executor.schedule(this::execute,fastMode&&minutes>0?10:minutes*60,TimeUnit.SECONDS);
     }
     private void execute(){
         synchronized(this){if(closed||!started||!running.compareAndSet(false,true))return;}
