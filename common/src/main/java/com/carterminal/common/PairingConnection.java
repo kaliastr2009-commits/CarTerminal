@@ -4,7 +4,7 @@ import java.net.Socket;
 import java.util.Arrays;
 public final class PairingConnection {
     public static final int PORT = 8766;
-    private static final int MAGIC = 0x43545032;
+    private static final int MAGIC = 0x43545033;
     public static String exchange(Socket socket, String pin, boolean phone) throws Exception {
         socket.setSoTimeout(10000);
         String role = phone ? "phone" : "terminal";
@@ -19,7 +19,7 @@ public final class PairingConnection {
         PairingWire.writeRound3(out,session.confirm(PairingWire.readRound2(in)));
         byte[] key = session.finish(PairingWire.readRound3(in));
         try {
-            byte[] secret = PairingCrypto.authenticate(key,"carterminal","tcp-v1");
+            byte[] secret = PairingCrypto.tcpSecret(key);
             StringBuilder hex = new StringBuilder();
             for(byte b:secret)hex.append(String.format(java.util.Locale.US,"%02x",b&255));
             Arrays.fill(secret,(byte)0);
