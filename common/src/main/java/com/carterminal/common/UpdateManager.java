@@ -15,11 +15,11 @@ public final class UpdateManager {
         if(!directory.exists()&&!directory.mkdirs())throw new java.io.IOException("Storage unavailable");
         if(targetVersion>phoneVersion){
             File phone=new File(directory,"server.apk");
-            download(release,manifest,"CarTerminal-Server.apk",phone,progress);
+            download(release,manifest,"server.apk",phone,progress);
             if(UpdateVerifier.verify(context,phone)!=targetVersion)throw new SecurityException("Version mismatch");
         }
         if(targetVersion>terminalVersion){
-            download(release,manifest,"CarTerminal-Client.apk",new File(directory,"client.apk"),progress);
+            download(release,manifest,"client.apk",new File(directory,"client.apk"),progress);
         }
         if(!context.getSharedPreferences("update_state",Context.MODE_PRIVATE).edit().putLong("target_version",targetVersion).putString("stage","prepared").commit())throw new java.io.IOException("Cannot persist update state");
         return true;
