@@ -11,12 +11,12 @@ public final class PairingStore {
     }
     public void save(String fingerprint) {
         if (fingerprint == null || !fingerprint.matches("[a-fA-F0-9]{64}")) {
-            throw new IllegalArgumentException("Invalid certificate fingerprint");
+            throw new IllegalArgumentException("Invalid TCP secret");
         }
-        prefs.edit().putString("fingerprint", fingerprint).apply();
+        prefs.edit().putString("tcp_secret_v1", fingerprint).apply();
     }
     public String getFingerprint() {
-        return prefs.getString("fingerprint", "");
+        return prefs.getString("tcp_secret_v1", "");
     }
     public void reset() {
         prefs.edit().clear().apply();
