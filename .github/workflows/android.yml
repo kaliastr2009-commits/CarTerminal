@@ -40,7 +40,7 @@ jobs:
             client/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - name: Prepare signed update assets
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main'
         env:
           KEYSTORE_B64: ${{ secrets.CARTERMINAL_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.CARTERMINAL_KEYSTORE_PASSWORD }}
@@ -60,7 +60,7 @@ jobs:
           done
           python3 scripts/update_manifest.py dist 2 v0.2.0
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main'
         with:
           name: CarTerminal-signed
           path: dist/
