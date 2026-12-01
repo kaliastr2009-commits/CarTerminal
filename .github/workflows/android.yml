@@ -58,7 +58,7 @@ jobs:
             "$tools/apksigner" sign --ks "$RUNNER_TEMP/carterminal.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "dist/$role.apk" "$role/build/outputs/apk/debug/$role-debug.apk"
             "$tools/apksigner" verify --verbose "dist/$role.apk"
           done
-          python3 scripts/update_manifest.py dist 8 v0.3.5
+          python3 scripts/update_manifest.py dist 9 v0.3.6
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
@@ -66,7 +66,7 @@ jobs:
           path: dist/
           if-no-files-found: error
       - name: Publish verified release
-        if: github.ref == 'refs/heads/main' && (inputs.publish || (github.event_name == 'push' && github.event.head_commit.message == 'Publish CarTerminal v0.3.5'))
+        if: github.ref == 'refs/heads/main' && (inputs.publish || (github.event_name == 'push' && github.event.head_commit.message == 'Publish CarTerminal v0.3.6'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
