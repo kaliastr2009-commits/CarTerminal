@@ -107,5 +107,6 @@ public class MainActivity extends Activity {
         if(r==1&&c==RESULT_OK&&d!=null&&store.isPaired()&&!updateApproved)
             startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",store.getFingerprint()));
     }
-    protected void onDestroy(){if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
+protected void onResume(){super.onResume();new Thread(()->{String message=UpdateStatus.describe(this,"server.apk");runOnUiThread(()->{if(!isDestroyed()&&updateStatus!=null&&!updateApproved&&(updateScheduler==null||!updateScheduler.isRunning()))updateStatus.setText(message);});}).start();}
+        protected void onDestroy(){if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
 }
