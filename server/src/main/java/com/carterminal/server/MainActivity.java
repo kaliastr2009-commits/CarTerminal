@@ -39,8 +39,32 @@ public class MainActivity extends Activity {
         stop.setOnClickListener(v->stopService(new Intent(this,Capture.class)));
         Button resume=new Button(this);resume.setText("Восстановить трансляцию");l.addView(resume);
         resume.setOnClickListener(v->{if(store.isPaired()&&!updateApproved&&pairing==null)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
+        initCarMode(l);
         initUpdates(l);
         refresh();
+    }
+    private PowerMonitor carMonitor;
+    private volatile boolean carParked;
+    private void initCarMode(LinearLayout layout){
+        CarSettings settings=new CarSettings(this);
+        Switch enabled=new Switch(this);enabled.setText("Автомобильный режим ACC");enabled.setChecked(settings.enabled());layout.addView(enabled);
+        EditText delay=new EditText(this);delay.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);delay.setText(""+settings.delay());delay.setHint("Задержка сна, секунды");layout.addView(delay);
+        TextView battery=new TextView(this);layout.addView(battery);
+        Button save=new Button(this);save.setText("Сохранить настройки ACC");layout.addView(save);
+        save.setOnClickListener(v->{try{int n=Integer.parseInt(delay.getText().toString());if(n<10||n>300){delay.setError("10–300 секунд");return;}settings.save(enabled.isChecked(),n);startCarMonitor(battery);Toast.makeText(this,"Настройки сохранены. Перезапустите трансляцию.",Toast.LENGTH_LONG).show();}catch(NumberFormatException e){delay.setError("Введите число");}});
+        Button wifi=new Button(this);wifi.setText("Настроить точку доступа Wi-Fi");layout.addView(wifi);
+        wifi.setOnClickListener(v->{try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}});
+        Button log=new Button(this);log.setText("Диагностический журнал");layout.addView(log);
+        log.setOnClickListener(v->{TextView t=new TextView(this);t.setText(CarLog.read(this));ScrollView sc=new ScrollView(this);sc.addView(t);new AlertDialog.Builder(this).setTitle("События CarTerminal").setView(sc).setPositiveButton("Закрыть",null).show();});
+        startCarMonitor(battery);
+    }
+    private void startCarMonitor(TextView battery){
+        if(carMonitor!=null)carMonitor.close();
+        CarSettings settings=new CarSettings(this);carParked=false;
+        carMonitor=new PowerMonitor(this,settings.delay(),new PowerMonitor.Listener(){
+            public void onBattery(boolean powered,int percent,float temperature){battery.setText((powered?"ACC: питание есть":"ACC: питание отсутствует")+" / "+percent+"% / "+temperature+" °C");}
+            public void onAccChanged(boolean active){carParked=settings.enabled()&&!active;CarLog.add(MainActivity.this,active?"Power connected":"Power disconnected");if(active&&updateScheduler!=null)updateScheduler.checkNow();}
+        });carMonitor.start();
     }
     private void initUpdates(LinearLayout layout){
         updateCoordinator=new UpdateCoordinator(this);
@@ -76,7 +100,7 @@ public class MainActivity extends Activity {
         updateScheduler.start();
     }
     private void runUpdateCycle(UpdateCoordinator.Listener listener)throws Exception{
-        if(!store.isPaired())return;
+        if(!store.isPaired()||carParked)return;
         String fingerprint=store.getFingerprint();
         if(updateApproved){
             if(retryRequested){updateCoordinator.resetAttempts();retryRequested=false;}
@@ -113,5 +137,5 @@ public class MainActivity extends Activity {
             startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",store.getFingerprint()));}
     }
 protected void onResume(){super.onResume();new Thread(()->{String message=UpdateStatus.describe(this,"server.apk");runOnUiThread(()->{if(!isDestroyed()&&updateStatus!=null&&!updateApproved&&(updateScheduler==null||!updateScheduler.isRunning()))updateStatus.setText(message);});}).start();}
-        protected void onDestroy(){if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
+        protected void onDestroy(){if(carMonitor!=null)carMonitor.close();if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
 }
