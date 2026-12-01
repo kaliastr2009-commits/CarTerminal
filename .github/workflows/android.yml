@@ -36,9 +36,10 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/wire-test"
-          javac -source 17 -target 17 -d "$RUNNER_TEMP/wire-test" common/src/main/java/com/carterminal/common/Wire.java common/src/main/java/com/carterminal/common/VideoLayout.java tests/WireTest.java tests/VideoLayoutTest.java
+          javac -source 17 -target 17 -d "$RUNNER_TEMP/wire-test" common/src/main/java/com/carterminal/common/Wire.java common/src/main/java/com/carterminal/common/VideoLayout.java common/src/main/java/com/carterminal/common/TouchGesture.java tests/WireTest.java tests/VideoLayoutTest.java tests/TouchGestureTest.java
           java -cp "$RUNNER_TEMP/wire-test" WireTest
           java -cp "$RUNNER_TEMP/wire-test" VideoLayoutTest
+          java -cp "$RUNNER_TEMP/wire-test" TouchGestureTest
       - uses: actions/upload-artifact@v4
         with:
           name: CarTerminal-debug
