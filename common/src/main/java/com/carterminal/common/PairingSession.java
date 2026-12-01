@@ -11,11 +11,11 @@ public final class PairingSession {
     public JPAKERound1Payload start() {
         return participant.createRound1PayloadToSend();
     }
-    public JPAKERound2Payload exchange(JPAKERound1Payload remote) {
+    public JPAKERound2Payload exchange(JPAKERound1Payload remote) throws org.bouncycastle.crypto.CryptoException {
         participant.validateRound1PayloadReceived(remote);
         return participant.createRound2PayloadToSend();
     }
-    public JPAKERound3Payload confirm(JPAKERound2Payload remote) {
+    public JPAKERound3Payload confirm(JPAKERound2Payload remote) throws org.bouncycastle.crypto.CryptoException {
         participant.validateRound2PayloadReceived(remote);
         secret = participant.calculateKeyingMaterial();
         return participant.createRound3PayloadToSend(secret);
