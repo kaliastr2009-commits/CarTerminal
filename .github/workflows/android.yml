@@ -36,10 +36,11 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/wire-test"
-          javac -source 17 -target 17 -d "$RUNNER_TEMP/wire-test" common/src/main/java/com/carterminal/common/Wire.java common/src/main/java/com/carterminal/common/VideoLayout.java common/src/main/java/com/carterminal/common/TouchGesture.java tests/WireTest.java tests/VideoLayoutTest.java tests/TouchGestureTest.java
+          javac -source 17 -target 17 -d "$RUNNER_TEMP/wire-test" common/src/main/java/com/carterminal/common/Wire.java common/src/main/java/com/carterminal/common/VideoLayout.java common/src/main/java/com/carterminal/common/TouchGesture.java common/src/main/java/com/carterminal/common/RemoteControl.java tests/WireTest.java tests/VideoLayoutTest.java tests/TouchGestureTest.java tests/RemoteControlTest.java
           java -cp "$RUNNER_TEMP/wire-test" WireTest
           java -cp "$RUNNER_TEMP/wire-test" VideoLayoutTest
           java -cp "$RUNNER_TEMP/wire-test" TouchGestureTest
+          java -cp "$RUNNER_TEMP/wire-test" RemoteControlTest
       - uses: actions/upload-artifact@v4
         with:
           name: CarTerminal-debug
@@ -66,7 +67,7 @@ jobs:
             "$tools/apksigner" sign --ks "$RUNNER_TEMP/carterminal.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "dist/$role.apk" "$role/build/outputs/apk/debug/$role-debug.apk"
             "$tools/apksigner" verify --verbose "dist/$role.apk"
           done
-          python3 scripts/update_manifest.py dist 12 v0.4.1
+          python3 scripts/update_manifest.py dist 13 v0.4.2
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration'
         with:
@@ -74,7 +75,7 @@ jobs:
           path: dist/
           if-no-files-found: error
       - name: Publish verified release
-        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration') && (inputs.publish || (github.event_name == 'push' && github.event.head_commit.message == 'Publish CarTerminal v0.4.1'))
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration') && (inputs.publish || (github.event_name == 'push' && github.event.head_commit.message == 'Publish CarTerminal v0.4.2'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
