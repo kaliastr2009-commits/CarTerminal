@@ -1,0 +1,5 @@
+package com.carterminal.server;
+import android.accessibilityservice.*;import android.graphics.Path;import android.view.*;import android.util.DisplayMetrics;import android.view.accessibility.AccessibilityEvent;import java.nio.ByteBuffer;
+public class Touch extends AccessibilityService {static volatile Touch instance;protected void onServiceConnected(){instance=this;}public void onAccessibilityEvent(AccessibilityEvent e){}public void onInterrupt(){}public void onDestroy(){instance=null;super.onDestroy();}
+ void gesture(byte[] b){if(b.length!=20)return;ByteBuffer p=ByteBuffer.wrap(b);float[] v={p.getFloat(),p.getFloat(),p.getFloat(),p.getFloat()};int ms=p.getInt();for(float x:v)if(!Float.isFinite(x)||x<0||x>1)return;DisplayMetrics m=new DisplayMetrics();((WindowManager)getSystemService(WINDOW_SERVICE)).getDefaultDisplay().getRealMetrics(m);Path path=new Path();path.moveTo(v[0]*(m.widthPixels-1),v[1]*(m.heightPixels-1));path.lineTo(v[2]*(m.widthPixels-1),v[3]*(m.heightPixels-1));dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path,0,Math.max(40,Math.min(ms,1500)))).build(),null,null);}
+}
