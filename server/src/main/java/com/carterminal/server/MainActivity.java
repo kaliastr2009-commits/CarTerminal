@@ -1,3 +1,63 @@
 package com.carterminal.server;
-import android.app.*;import android.os.*;import android.content.*;import android.media.projection.*;import android.widget.*;import android.provider.Settings;import com.carterminal.common.Identity;
-public class MainActivity extends Activity {EditText pin;TextView status;public void onCreate(Bundle b){super.onCreate(b);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(20,12,20,12);ScrollView sc=new ScrollView(this);sc.addView(l);setContentView(sc);status=new TextView(this);l.addView(status);try{status.setText("Отпечаток телефона (передайте TEYES):\n"+Identity.fingerprint());}catch(Exception e){status.setText(e.toString());}status.setTextIsSelectable(true);pin=new EditText(this);pin.setHint("SHA-256 магнитолы");pin.setText(getPreferences(0).getString("pin",""));l.addView(pin);Button a=new Button(this);a.setText("Разрешить управление");l.addView(a);a.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));Button s=new Button(this);s.setText("Начать трансляцию :8765");l.addView(s);s.setOnClickListener(v->{String p=pin.getText().toString().replaceAll("[:\\s]","");if(!p.matches("[a-fA-F0-9]{64}")){pin.setError("64 hex");return;}getPreferences(0).edit().putString("pin",p).apply();startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});Button stop=new Button(this);stop.setText("Остановить");l.addView(stop);stop.setOnClickListener(v->stopService(new Intent(this,Capture.class)));}protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==1&&c==RESULT_OK&&d!=null)startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",pin.getText().toString()));}}
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.media.projection.*;
+import android.widget.*;
+import android.provider.Settings;
+import com.carterminal.common.*;
+public class MainActivity extends Activity {
+    private PairingServer pairing;
+    private PairingStore store;
+    private TextView status;
+    private Button start;
+    private void refresh() {
+        status.setText(store.isPaired()?"Магнитола сопряжена":"Магнитола не сопряжена");
+        start.setEnabled(store.isPaired());
+    }
+    public void onCreate(Bundle b) {
+        super.onCreate(b);
+        store=new PairingStore(this);
+        LinearLayout l=new LinearLayout(this);
+        l.setOrientation(1); l.setPadding(20,12,20,12);
+        ScrollView sc=new ScrollView(this); sc.addView(l); setContentView(sc);
+        status=new TextView(this); status.setTextSize(24); l.addView(status);
+        Button pair=new Button(this); pair.setText("Сопряжение"); l.addView(pair);
+        pair.setOnClickListener(v->startPairing());
+        Button reset=new Button(this); reset.setText("Сбросить сопряжение"); l.addView(reset);
+        reset.setOnClickListener(v->{stopPairing();stopService(new Intent(this,Capture.class));store.reset();refresh();});
+        Button a=new Button(this); a.setText("Разрешить управление"); l.addView(a);
+        a.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        start=new Button(this); start.setText("Начать трансляцию"); l.addView(start);
+        start.setOnClickListener(v->{if(store.isPaired()&&pairing==null)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
+        Button stop=new Button(this); stop.setText("Остановить трансляцию"); l.addView(stop);
+        stop.setOnClickListener(v->stopService(new Intent(this,Capture.class)));
+        refresh();
+    }
+    private void startPairing() {
+        stopPairing();
+        stopService(new Intent(this,Capture.class));
+        start.setEnabled(false);
+        try {
+            PairingServer server=new PairingServer(this); pairing=server;
+            status.setText("Введите код на магнитоле:\n\n"+server.getPin()+"\n\nКод действует 2 минуты");
+            new Thread(()->{
+                boolean success;
+                try{success=server.awaitPairing();}catch(Exception e){success=false;}
+                final boolean paired=success;
+                runOnUiThread(()->{
+                    if(pairing!=server)return;
+                    pairing=null; refresh();
+                    if(!paired)status.setText("Сопряжение не выполнено");
+                });
+            }).start();
+        }catch(Exception e){refresh();status.setText("Ошибка: "+e.getMessage());}
+    }
+    private void stopPairing(){if(pairing!=null){pairing.close();pairing=null;}}
+    protected void onActivityResult(int r,int c,Intent d){
+        super.onActivityResult(r,c,d);
+        if(r==1&&c==RESULT_OK&&d!=null&&store.isPaired())
+            startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",store.getFingerprint()));
+    }
+    protected void onDestroy(){stopPairing();super.onDestroy();}
+}
