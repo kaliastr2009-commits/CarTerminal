@@ -71,9 +71,23 @@ public class MainActivity extends Activity {
   report.append("\nADB Wi‑Fi: ").append(adb.getBoolean("paired",false)?"сопряжён":"не сопряжён");
   report.append("\nТелефон: ").append(savedHost).append(port>0?":"+port:"");
   report.append("\n\nДля Scrcpy подключите оба устройства к одной локальной Wi‑Fi сети. Точка доступа Redmi не нужна. Если порт изменился, проверка ADB выполнит поиск через mDNS.");
-  new AlertDialog.Builder(this).setTitle("Диагностика подключения").setMessage(report.toString()).setPositiveButton("Проверить ADB", (d,w)->{
-   Button check=new Button(this);checkAdb(check);
-  }).setNegativeButton("Закрыть",null).show();
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Диагностика подключения").setMessage(report.toString())
+    .setPositiveButton("Проверить ADB",null).setNegativeButton("Закрыть",null).create();
+  dialog.setOnShowListener(ignored->dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+    Button button=dialog.getButton(DialogInterface.BUTTON_POSITIVE);button.setEnabled(false);dialog.setMessage(report+"\n\nПроверяю ADB…");
+    new Thread(()->{
+      String result;
+      String host=configuredAdbHost();
+      if(host==null)result="ADB ещё не сопряжён.";
+      else try(AdbTransport adbConnection=connectConfiguredAdb(host,20000)){
+        String version=new String(adbConnection.shell("getprop ro.build.version.release",256),java.nio.charset.StandardCharsets.UTF_8).trim();
+        result="ADB подключён. Android "+(version.isEmpty()?"?":version);
+      }catch(Exception e){result="Ошибка ADB: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+      final String message=report+"\n\n"+result;
+      runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){dialog.setMessage(message);button.setEnabled(true);}});
+    },"carterminal-connection-diagnostics").start();
+  }));
+  dialog.show();
  }
  private String configuredAdbHost(){return getSharedPreferences("wireless_adb",0).getString("host",pairingClient==null?null:pairingClient.getPhoneAddress());}
  private int configuredAdbPort(){return getSharedPreferences("wireless_adb",0).getInt("port",5555);}
