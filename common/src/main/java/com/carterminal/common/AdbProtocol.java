@@ -9,6 +9,7 @@ import java.io.IOException;
 public final class AdbProtocol {
     public static final int CNXN = command("CNXN");
     public static final int AUTH = command("AUTH");
+    public static final int STLS = command("STLS");
     public static final int OPEN = command("OPEN");
     public static final int OKAY = command("OKAY");
     public static final int CLSE = command("CLSE");

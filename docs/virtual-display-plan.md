@@ -4,7 +4,7 @@
 
 The existing paired Wi-Fi video mode still mirrors the phone's physical display. A separate experimental Scrcpy path is now wired in the client: it uploads the pinned server through ADB, requests a virtual display at the TEYES resolution/DPI, decodes H.264 with Android `MediaCodec`, and maps live multi-pointer events to Scrcpy's control channel. The UI offers portrait and landscape profiles and attempts to start the phone's selected HOME package on the virtual display.
 
-The initial video/input implementation passed CI and produced signed APKs; the current audio and quality-controls changes still need their CI run. Nothing has been tested on the Redmi or TEYES. Independent display needs Android 10+ on the phone, ADB over TCP port 5555, and one-time host-key approval. Audio playback capture needs Android 11+; on older versions Scrcpy reports audio unavailable while video can continue. Exit returns to the physical-display fallback.
+The initial video/input implementation passed CI and produced signed APKs; the current audio and quality-controls changes still need their CI run. Nothing has been tested on the Redmi or TEYES. Independent display needs Android 10+ on the phone, an authorized ADB endpoint. The development branch adds Android 11 Wireless Debugging pairing using the phone's pair code and connect port; both devices must be on the same normal Wi‑Fi network, not the phone's hotspot. Audio playback capture needs Android 11+; on older versions Scrcpy reports audio unavailable while video can continue. Exit returns to the physical-display fallback.
 
 ## Scrcpy path audited
 

@@ -68,6 +68,12 @@ public final class AdbAuthKey {
         return new AdbAuthKey(privateKey, publicKey);
     }
 
+    /** Private host key, held only in app-private storage. */
+    public RSAPrivateKey privateKey() { return privateKey; }
+
+    /** Public key matching the persisted ADB host key. */
+    public RSAPublicKey publicKey() { return publicKey; }
+
     public byte[] signToken(byte[] token) throws Exception {
         if (token == null || token.length != 20) throw new IllegalArgumentException("ADB auth token must be 20 bytes");
         Signature signature = Signature.getInstance("SHA1withRSA");

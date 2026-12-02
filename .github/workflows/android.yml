@@ -51,10 +51,11 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/wire-test"
-          javac -source 17 -target 17 -d "$RUNNER_TEMP/wire-test" common/src/main/java/com/carterminal/common/Wire.java common/src/main/java/com/carterminal/common/AdbProtocol.java common/src/main/java/com/carterminal/common/AdbAuthKey.java common/src/main/java/com/carterminal/common/AdbTransport.java common/src/main/java/com/carterminal/common/ScrcpyVideoProtocol.java common/src/main/java/com/carterminal/common/ScrcpyControlProtocol.java common/src/main/java/com/carterminal/common/ScrcpyAudioProtocol.java common/src/main/java/com/carterminal/common/VideoLayout.java common/src/main/java/com/carterminal/common/TouchGesture.java common/src/main/java/com/carterminal/common/RemoteControl.java tests/WireTest.java tests/AdbProtocolTest.java tests/AdbAuthKeyTest.java tests/AdbTransportTest.java tests/ScrcpyVideoProtocolTest.java tests/ScrcpyControlProtocolTest.java tests/ScrcpyAudioProtocolTest.java tests/VideoLayoutTest.java tests/TouchGestureTest.java tests/RemoteControlTest.java
+          javac -source 17 -target 17 -d "$RUNNER_TEMP/wire-test" common/src/main/java/com/carterminal/common/Wire.java common/src/main/java/com/carterminal/common/AdbProtocol.java common/src/main/java/com/carterminal/common/AdbAuthKey.java common/src/main/java/com/carterminal/common/Spake2.java tests/AdbPairProtocolTest.java common/src/main/java/com/carterminal/common/AdbTransport.java common/src/main/java/com/carterminal/common/ScrcpyVideoProtocol.java common/src/main/java/com/carterminal/common/ScrcpyControlProtocol.java common/src/main/java/com/carterminal/common/ScrcpyAudioProtocol.java common/src/main/java/com/carterminal/common/VideoLayout.java common/src/main/java/com/carterminal/common/TouchGesture.java common/src/main/java/com/carterminal/common/RemoteControl.java tests/WireTest.java tests/AdbProtocolTest.java tests/AdbAuthKeyTest.java tests/AdbTransportTest.java tests/ScrcpyVideoProtocolTest.java tests/ScrcpyControlProtocolTest.java tests/ScrcpyAudioProtocolTest.java tests/VideoLayoutTest.java tests/TouchGestureTest.java tests/RemoteControlTest.java
           java -cp "$RUNNER_TEMP/wire-test" WireTest
           java -cp "$RUNNER_TEMP/wire-test" AdbProtocolTest
           java -cp "$RUNNER_TEMP/wire-test" AdbAuthKeyTest
+          java -cp "$RUNNER_TEMP/wire-test" AdbPairProtocolTest
           java -cp "$RUNNER_TEMP/wire-test" AdbTransportTest
           java -cp "$RUNNER_TEMP/wire-test" ScrcpyVideoProtocolTest
           java -cp "$RUNNER_TEMP/wire-test" ScrcpyControlProtocolTest
@@ -88,7 +89,7 @@ jobs:
             "$tools/apksigner" sign --ks "$RUNNER_TEMP/carterminal.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "dist/$role.apk" "$role/build/outputs/apk/debug/$role-debug.apk"
             "$tools/apksigner" verify --verbose "dist/$role.apk"
           done
-          python3 scripts/update_manifest.py dist 14 v0.4.3
+          python3 scripts/update_manifest.py dist 15 v0.4.4
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration'
         with:
@@ -96,7 +97,7 @@ jobs:
           path: dist/
           if-no-files-found: error
       - name: Publish verified release
-        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration') && (inputs.publish || (github.event_name == 'push' && github.event.head_commit.message == 'Publish CarTerminal v0.4.3'))
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration') && (inputs.publish || (github.event_name == 'push' && github.event.head_commit.message == 'Publish CarTerminal v0.4.4'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
