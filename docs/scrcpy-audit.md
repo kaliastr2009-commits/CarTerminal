@@ -17,7 +17,7 @@ The current app-based path stays unprivileged: Android `MediaProjection` + hardw
 
 The stock launcher remains the Android default. CarHome remains available as an optional HOME app and is not selected automatically. This permits the stock launcher to follow its own portrait/landscape behavior.
 
-This app-based path cannot force the stock launcher into a new resolution/DPI, launch apps on a separate virtual display, or inject system keys/text. Those are candidates for an explicitly authorized ADB-shell backend based on scrcpy-server; they are not claimed as implemented. Accessibility multi-touch is approximate and must be checked with maps and other apps. Android 8.1 on TEYES can receive the H.264 stream, but actual codec support and performance must be checked on the head unit. Phone audio capture is not available through scrcpy on Android 10; Bluetooth remains the current audio path.
+This app-based path cannot force the stock launcher into a new resolution/DPI or launch apps on a separate virtual display. Navigation/volume actions and non-password text setting use Accessibility and are limited by the target app. Display-aware live input and independent virtual displays require an explicitly authorized ADB-shell backend based on scrcpy-server; they are not claimed as implemented. Accessibility multi-touch is approximate and must be checked with maps and other apps. Android 8.1 on TEYES can receive the H.264 stream, but actual codec support and performance must be checked on the head unit. Phone audio capture is not available through scrcpy on Android 10; Bluetooth remains the current audio path.
 
 ## Device checks still required
 
