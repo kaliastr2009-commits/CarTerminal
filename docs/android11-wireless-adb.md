@@ -15,8 +15,8 @@ TEYES does not need its own "ADB over Wi-Fi" developer setting. CarTerminal Clie
 5. The client performs the ADB TLS 1.3 + SPAKE2 pairing and stores a per-install ADB host key/certificate in TEYES app-private no-backup storage. PINs and derived pairing secrets are not logged or persisted.
 6. Confirm the ADB connection in CarTerminal Client, then start the Scrcpy virtual display.
 
-The pairing port and connection port are different. Wireless Debugging may change the normal connection port after it is toggled or the phone reboots; repeat pairing/configuration when the endpoint changes. The phone must remain on the same Wi-Fi LAN while using Scrcpy.
+The pairing port and connection port are different. Wireless Debugging may change its connection port or phone IP after toggling Wi-Fi or rebooting. The client now tries the saved endpoint first, then discovers `_adb-tls-connect._tcp` using Android NSD/mDNS and updates the saved address after ADB TLS authentication succeeds. If the access point blocks multicast/mDNS, re-enter the current IP and connection port or use a network that permits local device discovery. The phone must remain on the same Wi-Fi LAN while using Scrcpy.
 
 ## Limits
 
-This implements Android 11+ Wireless Debugging pairing and its TLS ADB transport. The existing legacy ADB-over-TCP port 5555 path remains as fallback for already configured devices. Pairing has automated protocol/build checks; Redmi-to-TEYES operation, OEM network isolation, reconnect behavior, audio/video timing, and TEYES TLS provider support still require the physical test.
+This implements Android 11+ Wireless Debugging pairing and its TLS ADB transport. The existing legacy ADB-over-TCP port 5555 path remains as fallback for already configured devices. Pairing has automated protocol/build checks; Redmi-to-TEYES operation, OEM network isolation/mDNS behavior, reconnect behavior, audio/video timing, and TEYES TLS provider support still require the physical test.
