@@ -6,6 +6,7 @@ import android.media.AudioTrack;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
 import com.carterminal.common.ScrcpyAudioProtocol;
+import com.carterminal.common.ScrcpyPlaybackClock;
 import com.carterminal.common.ScrcpyVideoProtocol;
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -15,11 +16,11 @@ import java.nio.ByteBuffer;
 final class ScrcpyAudioPlayer {
     private ScrcpyAudioPlayer() {}
 
-    static void play(DataInputStream input, BooleanSupplier active) throws Exception {
+    static void play(DataInputStream input, BooleanSupplier active, ScrcpyPlaybackClock clock) throws Exception {
         int codecId = ScrcpyAudioProtocol.readCodecId(input);
         if (codecId == ScrcpyAudioProtocol.DISABLED) throw new IOException("Scrcpy сообщил: системный звук недоступен на этом Android");
         if (codecId == ScrcpyAudioProtocol.RAW) {
-            playRaw(input, active);
+            playRaw(input, active, clock);
             return;
         }
         if (codecId != ScrcpyAudioProtocol.AAC && codecId != ScrcpyAudioProtocol.OPUS)
@@ -42,7 +43,7 @@ final class ScrcpyAudioPlayer {
                 if (item.session) throw new IOException("Unexpected session header in Scrcpy audio stream");
                 int index = decoder.dequeueInputBuffer(100000);
                 if (index < 0) {
-                    track = drain(decoder, track);
+                    track = drain(decoder, track, clock, active);
                     index = decoder.dequeueInputBuffer(100000);
                 }
                 if (index < 0) throw new IOException("AAC decoder is not consuming audio");
@@ -60,12 +61,13 @@ final class ScrcpyAudioPlayer {
         }
     }
 
-    private static void playRaw(DataInputStream input, BooleanSupplier active) throws Exception {
+    private static void playRaw(DataInputStream input, BooleanSupplier active, ScrcpyPlaybackClock clock) throws Exception {
         AudioTrack track = null;
         try {
             while (active.getAsBoolean()) {
                 ScrcpyVideoProtocol.Item item = ScrcpyVideoProtocol.readItem(input);
                 if (item.session || item.config || item.data.length == 0) continue;
+                clock.await(item.ptsUs, active::getAsBoolean);
                 if (track == null) track = createRawTrack();
                 int offset = 0;
                 while (offset < item.data.length) {
@@ -97,13 +99,15 @@ final class ScrcpyAudioPlayer {
         return track;
     }
 
-    private static AudioTrack drain(MediaCodec decoder, AudioTrack track) throws IOException {
+    private static AudioTrack drain(MediaCodec decoder, AudioTrack track, ScrcpyPlaybackClock clock, BooleanSupplier active) throws IOException {
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         int index;
         while ((index = decoder.dequeueOutputBuffer(info, 0)) >= 0) {
             ByteBuffer output = decoder.getOutputBuffer(index);
             try {
                 if (output != null && info.size > 0) {
+                    try { clock.await(info.presentationTimeUs, active::getAsBoolean); }
+                    catch (InterruptedException stopped) { Thread.currentThread().interrupt(); return track; }
                     if (track == null) track = createTrack(decoder.getOutputFormat());
                     output.position(info.offset);
                     output.limit(info.offset + info.size);
