@@ -72,6 +72,7 @@ final class AdbMdnsResolver {
         Set<String> resolving = new HashSet<>();
         CountDownLatch discoveryFinished = new CountDownLatch(1);
         CountDownLatch resolutionsFinished = new CountDownLatch(1);
+        final boolean[] discoveryStopped = {false};
         final int[] pending = {0};
         NsdManager.DiscoveryListener listener = new NsdManager.DiscoveryListener() {
             @Override public void onStartDiscoveryFailed(String serviceType, int errorCode) {
@@ -89,7 +90,6 @@ final class AdbMdnsResolver {
                 synchronized (resolving) {
                     if (!resolving.add(name)) return;
                     pending[0]++;
-                    resolutionsFinished.countDown();
                 }
                 nsd.resolveService(serviceInfo, new NsdManager.ResolveListener() {
                     @Override public void onResolveFailed(NsdServiceInfo ignored, int errorCode) {
@@ -106,7 +106,7 @@ final class AdbMdnsResolver {
                     private void finish() {
                         synchronized (resolving) {
                             pending[0]--;
-                            if (pending[0] == 0) resolutionsFinished.countDown();
+                            if (pending[0] == 0 && discoveryStopped[0]) resolutionsFinished.countDown();
                         }
                     }
                 });
@@ -118,6 +118,10 @@ final class AdbMdnsResolver {
             Thread.sleep(timeoutMs);
             try { nsd.stopServiceDiscovery(listener); } catch (IllegalArgumentException ignored) { }
             discoveryFinished.await(1500, TimeUnit.MILLISECONDS);
+            synchronized (resolving) {
+                discoveryStopped[0] = true;
+                if (pending[0] == 0) resolutionsFinished.countDown();
+            }
             resolutionsFinished.await(1500, TimeUnit.MILLISECONDS);
             synchronized (endpoints) { return new ArrayList<>(endpoints); }
         } finally {
