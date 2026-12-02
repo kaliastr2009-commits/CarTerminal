@@ -25,6 +25,17 @@ class ScrcpyControlProtocolTest {
         catch (IOException expectedError) { }
         try { ScrcpyControlProtocol.touch(2, 0, 1024, 0, 1024, 600, 0, 0, 0); throw new AssertionError("out of bounds touch accepted"); }
         catch (IOException invalid) { }
+        ByteBuffer clipboard = ByteBuffer.wrap(ScrcpyControlProtocol.setClipboard(42L, "да", true)).order(ByteOrder.BIG_ENDIAN);
+        byte[] clipboardText = "да".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (clipboard.get() != 9 || clipboard.getLong() != 42L || clipboard.get() != 1
+                || clipboard.getInt() != clipboardText.length) throw new AssertionError("Scrcpy clipboard header mismatch");
+        byte[] clipboardPayload = new byte[clipboard.remaining()]; clipboard.get(clipboardPayload);
+        if (!java.util.Arrays.equals(clipboardText, clipboardPayload)) throw new AssertionError("Scrcpy clipboard payload mismatch");
+        ByteBuffer powerOff = ByteBuffer.wrap(ScrcpyControlProtocol.setDisplayPower(false));
+        if (powerOff.remaining() != 2 || powerOff.get() != 10 || powerOff.get() != 0)
+            throw new AssertionError("Scrcpy display power message mismatch");
+        ByteBuffer powerOn = ByteBuffer.wrap(ScrcpyControlProtocol.setDisplayPower(true));
+        if (powerOn.get() != 10 || powerOn.get() != 1) throw new AssertionError("Scrcpy display power-on message mismatch");
         System.out.println("Scrcpy control message encoding: PASS");
     }
 }
