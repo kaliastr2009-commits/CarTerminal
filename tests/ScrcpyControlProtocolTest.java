@@ -21,7 +21,7 @@ class ScrcpyControlProtocolTest {
         if (text.get() != 1 || text.getInt() != expected.length) throw new AssertionError("Scrcpy text header mismatch");
         byte[] actual = new byte[text.remaining()]; text.get(actual);
         if (!java.util.Arrays.equals(expected, actual)) throw new AssertionError("Scrcpy text payload mismatch");
-        try { ScrcpyControlProtocol.text(new String(new char[513]).replace('\\0', 'x')); throw new AssertionError("oversized text accepted"); }
+        try { ScrcpyControlProtocol.text(new String(new char[513])); throw new AssertionError("oversized text accepted"); }
         catch (IOException expectedError) { }
         try { ScrcpyControlProtocol.touch(2, 0, 1024, 0, 1024, 600, 0, 0, 0); throw new AssertionError("out of bounds touch accepted"); }
         catch (IOException expected) { }
