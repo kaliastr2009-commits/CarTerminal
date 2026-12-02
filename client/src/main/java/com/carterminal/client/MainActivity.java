@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
       else try(AdbTransport adbConnection=connectConfiguredAdb(host,20000)){
         String version=new String(adbConnection.shell("getprop ro.build.version.release",256),java.nio.charset.StandardCharsets.UTF_8).trim();
         result="ADB подключён. Android "+(version.isEmpty()?"?":version);
-      }catch(Exception e){result="Ошибка ADB: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+      }catch(Exception e){CarLog.add(this,"ADB diagnostic failed: "+e);result="Ошибка ADB: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
       final String message=report+"\n\n"+result;
       runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){dialog.setMessage(message);button.setEnabled(true);}});
     },"carterminal-connection-diagnostics").start();
@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
      if(item.session){if(decoder!=null){decoder.stop();decoder.release();}vw=item.width;vh=item.height;scrcpyPointers.clear();MediaFormat format=MediaFormat.createVideoFormat("video/avc",vw,vh);format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,8*1024*1024);decoder=MediaCodec.createDecoderByType("video/avc");decoder.configure(format,surface,null,0);decoder.start();runOnUiThread(()->{if(generation==g)fitVideo();});continue;}
      if(decoder==null)throw new IOException("Scrcpy не прислал параметры виртуального экрана");int index=decoder.dequeueInputBuffer(10000);if(index<0){drainScrcpy(decoder,false,playbackClock);index=decoder.dequeueInputBuffer(10000);}if(index<0)continue;ByteBuffer buffer=decoder.getInputBuffer(index);buffer.clear();if(item.data.length>buffer.remaining())throw new IOException("Кадр Scrcpy слишком большой");buffer.put(item.data);int flags=item.config?MediaCodec.BUFFER_FLAG_CODEC_CONFIG:(item.keyFrame?MediaCodec.BUFFER_FLAG_KEY_FRAME:0);decoder.queueInputBuffer(index,0,item.data.length,item.ptsUs,flags);drainScrcpy(decoder,true,playbackClock);runOnUiThread(()->{if(generation==g&&status!=null)status.setVisibility(View.GONE);});
     }
-   }catch(Exception e){String msg=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();runOnUiThread(()->{if(generation==g&&status!=null){status.setText("Scrcpy: "+msg+" · переподключение");status.setVisibility(View.VISIBLE);}});}
+   }catch(Exception e){CarLog.add(this,"Scrcpy session failed: "+e);String msg=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();runOnUiThread(()->{if(generation==g&&status!=null){status.setText("Scrcpy: "+msg+" · переподключение");status.setVisibility(View.VISIBLE);}});}
    finally{if(decoder!=null)try{decoder.stop();decoder.release();}catch(Exception ignored){}if(session!=null)session.close();if(audioWorker!=null)audioWorker.interrupt();if(scrcpySession==session)scrcpySession=null;}
    if(videoMode&&generation==g&&surface.isValid())try{Thread.sleep(Math.min(5000,750L*(++retry)));}catch(InterruptedException e){Thread.currentThread().interrupt();break;}
   }} ,"carterminal-scrcpy");t.setDaemon(true);worker=t;t.start();
