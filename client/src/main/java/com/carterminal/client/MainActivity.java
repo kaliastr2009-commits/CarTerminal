@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
   report.append("\n\nДля Scrcpy подключите оба устройства к одной локальной Wi‑Fi сети. Точка доступа Redmi не нужна. Если порт изменился, проверка ADB выполнит поиск через mDNS.");
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Диагностика подключения").setMessage(report.toString())
     .setPositiveButton("Проверить ADB",null).setNegativeButton("Закрыть",null).create();
-  dialog.setOnShowListener(ignored->dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
+  dialog.setOnShowListener(ignored->dialog.getButton(-1).setOnClickListener(v->{
     Button button=dialog.getButton(DialogInterface.BUTTON_POSITIVE);button.setEnabled(false);dialog.setMessage(report+"\n\nПроверяю ADB…");
     new Thread(()->{
       String result;
