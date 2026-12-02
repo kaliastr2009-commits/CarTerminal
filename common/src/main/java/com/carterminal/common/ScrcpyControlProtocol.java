@@ -8,6 +8,7 @@ import java.nio.ByteOrder;
 public final class ScrcpyControlProtocol {
     private static final int TYPE_KEYCODE = 0;
     private static final int TYPE_TOUCH = 2;
+    private static final int TYPE_TEXT = 1;
     public static final int ACTION_DOWN = 0;
     public static final int ACTION_UP = 1;
     public static final int ACTION_MOVE = 2;
@@ -21,6 +22,14 @@ public final class ScrcpyControlProtocol {
         return ByteBuffer.allocate(14).order(ByteOrder.BIG_ENDIAN)
                 .put((byte) TYPE_KEYCODE).put((byte) action).putInt(keycode)
                 .putInt(repeat).putInt(metaState).array();
+    }
+
+    public static byte[] text(String value) throws IOException {
+        if (value == null) throw new IOException("Text is required");
+        byte[] utf8 = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (utf8.length > 512) throw new IOException("Scrcpy text is too long");
+        return ByteBuffer.allocate(5 + utf8.length).order(ByteOrder.BIG_ENDIAN)
+                .put((byte) TYPE_TEXT).putInt(utf8.length).put(utf8).array();
     }
 
     public static byte[] touch(int action, long pointerId, int x, int y, int width, int height,

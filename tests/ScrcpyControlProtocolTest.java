@@ -16,6 +16,13 @@ class ScrcpyControlProtocolTest {
         ByteBuffer key = ByteBuffer.wrap(ScrcpyControlProtocol.keycode(1, 4, 0, 0)).order(ByteOrder.BIG_ENDIAN);
         if (key.remaining() != 14 || key.get() != 0 || key.get() != 1 || key.getInt() != 4
                 || key.getInt() != 0 || key.getInt() != 0) throw new AssertionError("Scrcpy key message layout mismatch");
+        ByteBuffer text = ByteBuffer.wrap(ScrcpyControlProtocol.text("Привет")).order(ByteOrder.BIG_ENDIAN);
+        byte[] expected = "Привет".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (text.get() != 1 || text.getInt() != expected.length) throw new AssertionError("Scrcpy text header mismatch");
+        byte[] actual = new byte[text.remaining()]; text.get(actual);
+        if (!java.util.Arrays.equals(expected, actual)) throw new AssertionError("Scrcpy text payload mismatch");
+        try { ScrcpyControlProtocol.text(new String(new char[513]).replace('\\0', 'x')); throw new AssertionError("oversized text accepted"); }
+        catch (IOException expectedError) { }
         try { ScrcpyControlProtocol.touch(2, 0, 1024, 0, 1024, 600, 0, 0, 0); throw new AssertionError("out of bounds touch accepted"); }
         catch (IOException expected) { }
         System.out.println("Scrcpy control message encoding: PASS");
