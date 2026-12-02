@@ -1,6 +1,6 @@
 # CarTerminal — experimental Android phone-to-head-unit link
 
-Два приложения: server (Redmi), client (TEYES). Android 8+; JDK 17, Android SDK 35, Gradle 8.9, AGP 8.7.3. Для локальной сборки сначала выполнить `python3 scripts/fetch_scrcpy_server.py`, затем `gradle :server:assembleDebug :client:assembleDebug`; CI скачивает закреплённый Scrcpy server v5.0.1, проверяет SHA-256 и включает его с лицензией в client APK. APK ожидаются в server/build/outputs/apk/debug и client/build/outputs/apk/debug. Wrapper не включен. Текущий экспериментальный релиз — v0.4.4; аудит Scrcpy и технические ограничения описаны в [docs/scrcpy-audit.md](docs/scrcpy-audit.md).
+Два приложения: server (Redmi), client (TEYES). Android 8+; JDK 17, Android SDK 35, Gradle 8.9, AGP 8.7.3. Для локальной сборки сначала выполнить `python3 scripts/fetch_scrcpy_server.py`, затем `gradle :server:assembleDebug :client:assembleDebug`; CI скачивает закреплённый Scrcpy server v5.0.1, проверяет SHA-256 и включает его с лицензией в client APK. APK ожидаются в server/build/outputs/apk/debug и client/build/outputs/apk/debug. Wrapper не включен. Текущий экспериментальный релиз — v0.4.6; аудит Scrcpy и технические ограничения описаны в [docs/scrcpy-audit.md](docs/scrcpy-audit.md).
 
 ## Проверка только на стоящем автомобиле
 1. Установить APK на соответствующие устройства. Подключить Redmi и TEYES к одной локальной Wi-Fi-сети через роутер или точку доступа TEYES; точку доступа Redmi включать не нужно. Для Scrcpy использовать на TEYES кнопку «Сопрячь ADB по Wi-Fi (Android 11+)», а не старое PIN-подключение.
