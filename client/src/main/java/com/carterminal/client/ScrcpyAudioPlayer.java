@@ -12,7 +12,7 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 
-/** AAC audio receiver for Scrcpy's separate stream. Failures are isolated from video. */
+/** AAC/Opus/PCM receiver for Scrcpy's separate stream. Failures are isolated from video. */
 final class ScrcpyAudioPlayer {
     private ScrcpyAudioPlayer() {}
 
@@ -46,14 +46,14 @@ final class ScrcpyAudioPlayer {
                     track = drain(decoder, track, clock, active);
                     index = decoder.dequeueInputBuffer(100000);
                 }
-                if (index < 0) throw new IOException("AAC decoder is not consuming audio");
+                if (index < 0) throw new IOException("Audio decoder is not consuming packets");
                 ByteBuffer buffer = decoder.getInputBuffer(index);
                 buffer.clear();
                 if (item.data.length > buffer.remaining()) throw new IOException("Scrcpy AAC packet is too large");
                 buffer.put(item.data);
                 int flags = item.config ? MediaCodec.BUFFER_FLAG_CODEC_CONFIG : 0;
                 decoder.queueInputBuffer(index, 0, item.data.length, item.ptsUs, flags);
-                track = drain(decoder, track);
+                track = drain(decoder, track, clock, active);
             }
         } finally {
             if (decoder != null) try { decoder.stop(); decoder.release(); } catch (Exception ignored) { }
