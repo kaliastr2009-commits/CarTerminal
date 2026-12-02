@@ -1,4 +1,4 @@
-# Scrcpy integration audit for CarTerminal v0.4.7
+# Scrcpy integration audit for CarTerminal v0.4.8
 
 Audited upstream **scrcpy v5.0.1**, commit `a60891aea193d92e7e5c3942700eca63f9d19a5f` ([source](https://github.com/Genymobile/scrcpy/tree/v5.0.1)). License: Apache-2.0 ([LICENSE](https://github.com/Genymobile/scrcpy/blob/v5.0.1/LICENSE)). CarTerminal packages the pinned upstream Android server JAR and includes its license and notice assets; the TEYES-facing Android client is CarTerminal code because upstream's desktop client uses SDL/FFmpeg and is not an Android APK.
 
@@ -13,6 +13,8 @@ Audited upstream **scrcpy v5.0.1**, commit `a60891aea193d92e7e5c3942700eca63f9d1
 - Uses Android 11 Wireless Debugging pairing, ADB TLS authorization, mDNS endpoint rediscovery after address/port changes, reconnect retries, and a connection diagnostics screen. Both devices must be on the same regular Wi-Fi LAN. Redmi hotspot mode is not needed.
 
 CI has built both APKs, verified the packaged pinned server and Apache license assets, and passed protocol tests. This confirms compilation and tested protocol encoders only; it does not confirm behavior on either physical device.
+
+CarTerminal also provides an app-private diagnostic log in both client and server apps. It keeps two rotating files capped at 64 KiB each, limits individual entries, and redacts IPv4 addresses, ADB fingerprints, PINs, clipboard labels, passwords, and tokens. A share-sheet action exports a bounded snapshot only after the user taps it. Automatic upload to GitHub is not configured because the APK must not contain a repository write token.
 
 ## Still missing or requires device/platform work
 
