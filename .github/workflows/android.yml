@@ -51,12 +51,13 @@ jobs:
         run: |
           set -eu
           mkdir -p "$RUNNER_TEMP/wire-test"
-          javac -source 17 -target 17 -d "$RUNNER_TEMP/wire-test" common/src/main/java/com/carterminal/common/Wire.java common/src/main/java/com/carterminal/common/AdbProtocol.java common/src/main/java/com/carterminal/common/AdbAuthKey.java common/src/main/java/com/carterminal/common/AdbTransport.java common/src/main/java/com/carterminal/common/ScrcpyVideoProtocol.java common/src/main/java/com/carterminal/common/VideoLayout.java common/src/main/java/com/carterminal/common/TouchGesture.java common/src/main/java/com/carterminal/common/RemoteControl.java tests/WireTest.java tests/AdbProtocolTest.java tests/AdbAuthKeyTest.java tests/AdbTransportTest.java tests/ScrcpyVideoProtocolTest.java tests/VideoLayoutTest.java tests/TouchGestureTest.java tests/RemoteControlTest.java
+          javac -source 17 -target 17 -d "$RUNNER_TEMP/wire-test" common/src/main/java/com/carterminal/common/Wire.java common/src/main/java/com/carterminal/common/AdbProtocol.java common/src/main/java/com/carterminal/common/AdbAuthKey.java common/src/main/java/com/carterminal/common/AdbTransport.java common/src/main/java/com/carterminal/common/ScrcpyVideoProtocol.java common/src/main/java/com/carterminal/common/ScrcpyControlProtocol.java common/src/main/java/com/carterminal/common/VideoLayout.java common/src/main/java/com/carterminal/common/TouchGesture.java common/src/main/java/com/carterminal/common/RemoteControl.java tests/WireTest.java tests/AdbProtocolTest.java tests/AdbAuthKeyTest.java tests/AdbTransportTest.java tests/ScrcpyVideoProtocolTest.java tests/ScrcpyControlProtocolTest.java tests/VideoLayoutTest.java tests/TouchGestureTest.java tests/RemoteControlTest.java
           java -cp "$RUNNER_TEMP/wire-test" WireTest
           java -cp "$RUNNER_TEMP/wire-test" AdbProtocolTest
           java -cp "$RUNNER_TEMP/wire-test" AdbAuthKeyTest
           java -cp "$RUNNER_TEMP/wire-test" AdbTransportTest
           java -cp "$RUNNER_TEMP/wire-test" ScrcpyVideoProtocolTest
+          java -cp "$RUNNER_TEMP/wire-test" ScrcpyControlProtocolTest
           java -cp "$RUNNER_TEMP/wire-test" VideoLayoutTest
           java -cp "$RUNNER_TEMP/wire-test" TouchGestureTest
           java -cp "$RUNNER_TEMP/wire-test" RemoteControlTest
