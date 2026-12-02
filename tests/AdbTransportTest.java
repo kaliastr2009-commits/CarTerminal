@@ -14,7 +14,7 @@ class AdbTransportTest {
         Path dir = Files.createTempDirectory("adb-transport-test");
         try (ServerSocket listener = new ServerSocket(0)) {
             listener.setSoTimeout(10000);
-            byte[] result = new byte[1][];
+            byte[][] result = new byte[1][];
             Thread daemon = new Thread(() -> {
                 try (Socket socket = listener.accept()) {
                     socket.setSoTimeout(10000);
