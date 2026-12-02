@@ -2,6 +2,7 @@ package com.carterminal.client;
 
 import android.content.Context;
 import com.carterminal.common.AdbTransport;
+import com.carterminal.common.ScrcpyDeviceMessage;
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.DataInputStream;
