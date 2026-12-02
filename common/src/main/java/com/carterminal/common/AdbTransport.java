@@ -10,7 +10,8 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Semaphore;
 
 /** Direct ADB-over-TCP host transport for an already enabled and authorized adbd endpoint. */
 public final class AdbTransport implements Closeable {
@@ -125,64 +126,81 @@ public final class AdbTransport implements Closeable {
     }
 
     public final class AdbStream implements Closeable {
-        private boolean closed;
-        private final ArrayDeque<byte[]> pending = new ArrayDeque<>();
+        private final ArrayBlockingQueue<AdbProtocol.Packet> incoming = new ArrayBlockingQueue<>(8);
+        private final Semaphore writeAck = new Semaphore(0);
+        private volatile boolean closed;
+        private volatile IOException readerFailure;
 
-        /** Write one byte stream packet and process any interleaved device packets until acknowledged. */
-        public void write(byte[] source) throws IOException {
-            if (closed) throw new IOException("ADB stream closed");
+        private AdbStream() {
+            Thread reader = new Thread(this::readPackets, "carterminal-adb-stream-reader");
+            reader.setDaemon(true);
+            reader.start();
+        }
+
+        // A single reader owns the transport input. This lets control-channel WRTE packets
+        // and acknowledgements for our WRTE packets arrive concurrently without stealing.
+        private void readPackets() {
+            try {
+                while (!closed) {
+                    AdbProtocol.Packet p = AdbProtocol.read(input);
+                    if (p.command == AdbProtocol.OKAY && p.arg0 == remoteId && p.arg1 == localId) {
+                        writeAck.release();
+                    } else if (p.command == AdbProtocol.WRTE && p.arg0 == remoteId && p.arg1 == localId) {
+                        incoming.put(p);
+                    } else if (p.command == AdbProtocol.CLSE && p.arg1 == localId) {
+                        closed = true;
+                        incoming.offer(packet(AdbProtocol.CLSE, remoteId, localId, new byte[0]));
+                        writeAck.release();
+                        break;
+                    } else if (p.command != AdbProtocol.OKAY) {
+                        throw new IOException("Unexpected ADB stream packet: " + AdbProtocol.commandName(p.command));
+                    }
+                }
+            } catch (Exception e) {
+                if (!closed) readerFailure = e instanceof IOException ? (IOException)e : new IOException(e);
+                closed = true;
+                incoming.clear();
+                incoming.offer(packet(AdbProtocol.CLSE, remoteId, localId, new byte[0]));
+                writeAck.release();
+            }
+        }
+
+        public synchronized void write(byte[] source) throws IOException {
+            if (closed) throw streamError();
             if (source == null) throw new IllegalArgumentException("source");
             int offset = 0;
             while (offset < source.length) {
+                if (closed) throw streamError();
                 int count = Math.min(maxData, source.length - offset);
                 byte[] chunk = new byte[count];
                 System.arraycopy(source, offset, chunk, 0, count);
                 AdbProtocol.write(output, packet(AdbProtocol.WRTE, localId, remoteId, chunk));
-                while (true) {
-                    AdbProtocol.Packet response = AdbProtocol.read(input);
-                    if (response.command == AdbProtocol.OKAY && response.arg0 == remoteId && response.arg1 == localId) break;
-                    if (response.command == AdbProtocol.WRTE && response.arg0 == remoteId && response.arg1 == localId) {
-                        AdbProtocol.write(output, packet(AdbProtocol.OKAY, localId, remoteId, new byte[0]));
-                        pending.addLast(response.data);
-                    } else if (response.command == AdbProtocol.CLSE && response.arg1 == localId) {
-                        closed = true; streamOpen = false; throw new IOException("ADB stream closed by device");
-                    } else throw new IOException("Unexpected ADB write response: " + AdbProtocol.commandName(response.command));
-                }
+                try { writeAck.acquire(); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IOException("ADB write interrupted", e); }
+                if (closed) throw streamError();
                 offset += count;
             }
         }
 
         public int read(byte[] destination) throws IOException {
-            if (closed) return -1;
             if (destination == null || destination.length == 0) throw new IllegalArgumentException("destination");
-            while (true) {
-                if (!pending.isEmpty()) {
-                    byte[] data = pending.removeFirst();
-                    if (data.length > destination.length) throw new IOException("ADB stream packet exceeds buffer");
-                    System.arraycopy(data, 0, destination, 0, data.length);
-                    return data.length;
-                }
-                AdbProtocol.Packet response = AdbProtocol.read(input);
-                if (response.command == AdbProtocol.WRTE && response.arg1 == localId && response.arg0 == remoteId) {
-                    if (response.data.length > destination.length) throw new IOException("ADB stream packet exceeds buffer");
-                    System.arraycopy(response.data, 0, destination, 0, response.data.length);
-                    AdbProtocol.write(output, packet(AdbProtocol.OKAY, localId, remoteId, new byte[0]));
-                    return response.data.length;
-                }
-                if (response.command == AdbProtocol.CLSE && response.arg1 == localId) {
-                    closed = true;
-                    streamOpen = false;
-                    return -1;
-                }
-                if (response.command == AdbProtocol.OKAY) continue;
-                throw new IOException("Unexpected ADB stream packet: " + AdbProtocol.commandName(response.command));
-            }
+            if (closed && incoming.isEmpty()) { if (readerFailure != null) throw readerFailure; return -1; }
+            final AdbProtocol.Packet p;
+            try { p = incoming.take(); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IOException("ADB read interrupted", e); }
+            if (p.command == AdbProtocol.CLSE) { if (readerFailure != null) throw readerFailure; return -1; }
+            if (p.data.length > destination.length) throw new IOException("ADB stream packet exceeds buffer");
+            System.arraycopy(p.data, 0, destination, 0, p.data.length);
+            AdbProtocol.write(output, packet(AdbProtocol.OKAY, localId, remoteId, new byte[0]));
+            return p.data.length;
         }
 
+        private IOException streamError() { return readerFailure != null ? readerFailure : new IOException("ADB stream closed by device"); }
         @Override public void close() {
             if (closed) return;
             closed = true;
             streamOpen = false;
+            incoming.offer(packet(AdbProtocol.CLSE, remoteId, localId, new byte[0]));
             try { AdbProtocol.write(output, packet(AdbProtocol.CLSE, localId, remoteId, new byte[0])); }
             catch (IOException ignored) { }
         }
