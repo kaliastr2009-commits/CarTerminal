@@ -1,0 +1,23 @@
+import com.carterminal.common.ScrcpyControlProtocol;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+class ScrcpyControlProtocolTest {
+    public static void main(String[] args) throws Exception {
+        ByteBuffer touch = ByteBuffer.wrap(ScrcpyControlProtocol.touch(0, 7L, 320, 200, 1024, 600, 65535, 0, 0))
+                .order(ByteOrder.BIG_ENDIAN);
+        if (touch.remaining() != 32 || touch.get() != 2 || touch.get() != 0 || touch.getLong() != 7L
+                || touch.getInt() != 320 || touch.getInt() != 200
+                || (touch.getShort() & 65535) != 1024 || (touch.getShort() & 65535) != 600
+                || (touch.getShort() & 65535) != 65535 || touch.getInt() != 0 || touch.getInt() != 0) {
+            throw new AssertionError("Scrcpy touch message layout mismatch");
+        }
+        ByteBuffer key = ByteBuffer.wrap(ScrcpyControlProtocol.keycode(1, 4, 0, 0)).order(ByteOrder.BIG_ENDIAN);
+        if (key.remaining() != 14 || key.get() != 0 || key.get() != 1 || key.getInt() != 4
+                || key.getInt() != 0 || key.getInt() != 0) throw new AssertionError("Scrcpy key message layout mismatch");
+        try { ScrcpyControlProtocol.touch(2, 0, 1024, 0, 1024, 600, 0, 0, 0); throw new AssertionError("out of bounds touch accepted"); }
+        catch (IOException expected) { }
+        System.out.println("Scrcpy control message encoding: PASS");
+    }
+}
