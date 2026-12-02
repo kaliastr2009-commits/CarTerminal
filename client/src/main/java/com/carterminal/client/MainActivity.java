@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Диагностика подключения").setMessage(report.toString())
     .setPositiveButton("Проверить ADB",null).setNegativeButton("Закрыть",null).create();
   dialog.setOnShowListener(ignored->dialog.getButton(-1).setOnClickListener(v->{
-    Button button=dialog.getButton(DialogInterface.BUTTON_POSITIVE);button.setEnabled(false);dialog.setMessage(report+"\n\nПроверяю ADB…");
+    Button button=dialog.getButton(-1);button.setEnabled(false);dialog.setMessage(report+"\n\nПроверяю ADB…");
     new Thread(()->{
       String result;
       String host=configuredAdbHost();
