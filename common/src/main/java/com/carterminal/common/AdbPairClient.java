@@ -170,6 +170,7 @@ public class AdbPairClient {
             // Do not log sensitive pairing material.
             return new Result(false, "配对失败：" + shortMsg(t));
         }
+    }
 
     private static byte[] sha256(byte[] in) throws Exception {
         return MessageDigest.getInstance("SHA-256").digest(in);
