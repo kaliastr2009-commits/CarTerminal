@@ -2,9 +2,9 @@
 
 ## Network requirement
 
-Redmi 9C NFC (Android 11) and TEYES must be connected as Wi-Fi clients to the same local access point/router. The phone's portable hotspot mode is not suitable: MIUI only exposes Android Wireless Debugging while the phone is connected to Wi-Fi. Internet access is not required, but the access point must allow clients to communicate with each other.
+Redmi 9C NFC (Android 11) and TEYES must be on the same local Wi-Fi network. Redmi connects as a Wi-Fi client; do not enable its hotspot. A home router, portable router, or TEYES-provided Wi-Fi access point can provide the network if it allows the two clients to communicate. Internet access is not required. The legacy four-digit PIN mode may ask for the phone hotspot; that is a separate old connection mode and is not required for Scrcpy.
 
-TEYES does not need its own "ADB over Wi-Fi" developer setting. CarTerminal Client runs the ADB host and connects over the local network to the phone's Wireless Debugging pairing endpoint.
+TEYES does not need its own "ADB over Wi-Fi" developer setting. CarTerminal Client runs the ADB host and connects over the local network to the phone's Wireless Debugging pairing endpoint. On the client screen, use **Pair ADB over Wi-Fi (Android 11+)**; do not use the generic legacy **Connect** button to start Scrcpy.
 
 ## Pairing flow in the development branch
 
