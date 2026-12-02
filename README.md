@@ -1,9 +1,9 @@
 # CarTerminal — experimental Android phone-to-head-unit link
 
-Два приложения: server (Redmi), client (TEYES). Android 8+; JDK 17, Android SDK 35, Gradle 8.9, AGP 8.7.3. Для локальной сборки сначала выполнить `python3 scripts/fetch_scrcpy_server.py`, затем `gradle :server:assembleDebug :client:assembleDebug`; CI скачивает закреплённый Scrcpy server v5.0.1, проверяет SHA-256 и включает его с лицензией в client APK. APK ожидаются в server/build/outputs/apk/debug и client/build/outputs/apk/debug. Wrapper не включен. Текущий экспериментальный релиз — v0.4.3; аудит Scrcpy и технические ограничения описаны в [docs/scrcpy-audit.md](docs/scrcpy-audit.md).
+Два приложения: server (Redmi), client (TEYES). Android 8+; JDK 17, Android SDK 35, Gradle 8.9, AGP 8.7.3. Для локальной сборки сначала выполнить `python3 scripts/fetch_scrcpy_server.py`, затем `gradle :server:assembleDebug :client:assembleDebug`; CI скачивает закреплённый Scrcpy server v5.0.1, проверяет SHA-256 и включает его с лицензией в client APK. APK ожидаются в server/build/outputs/apk/debug и client/build/outputs/apk/debug. Wrapper не включен. Текущий экспериментальный релиз — v0.4.4; аудит Scrcpy и технические ограничения описаны в [docs/scrcpy-audit.md](docs/scrcpy-audit.md).
 
 ## Проверка только на стоящем автомобиле
-1. Установить APK на соответствующие устройства. Подключить Redmi и TEYES клиентами к одной обычной Wi-Fi-сети (роутер); точка доступа на Redmi для Android Wireless Debugging не подходит. Узнать IP телефона (шлюз сети на TEYES).
+1. Установить APK на соответствующие устройства. Подключить Redmi и TEYES к одной локальной Wi-Fi-сети через роутер или точку доступа TEYES; точку доступа Redmi включать не нужно. Для Scrcpy использовать на TEYES кнопку «Сопрячь ADB по Wi-Fi (Android 11+)», а не старое PIN-подключение.
 2. Вручную сверить и обменять полные 64-символьные SHA-256 отпечатки, показанные приложениями. На Redmi ввести отпечаток TEYES, на TEYES — отпечаток Redmi и IP телефона.
 3. На Redmi разрешить службу специальных возможностей CarTerminal, запустить трансляцию и подтвердить системное окно. На TEYES нажать Подключиться. Звук настроить штатным Bluetooth отдельно.
 4. Проверить изображение, короткие нажатия и свайпы после отпускания пальца; затем обрыв Wi-Fi. Выход на TEYES или остановка службы Redmi прекращают сеанс. При необходимости снова открыть приложение.
