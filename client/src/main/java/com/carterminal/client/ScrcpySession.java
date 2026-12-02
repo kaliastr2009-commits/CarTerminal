@@ -10,8 +10,10 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 /** Starts the pinned Scrcpy Android server as the explicitly authorized ADB shell user. */
@@ -23,18 +25,30 @@ final class ScrcpySession implements Closeable {
     private final String host;
     private final Path keyFile;
     private final int width, height, dpi;
+    private final int videoBitRate, maxFps, maxSize;
     private final String scid;
     private final String socketName;
-    private final ExecutorService controlWriter = Executors.newSingleThreadExecutor();
+    private final ThreadPoolExecutor controlWriter = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(128), runnable -> { Thread thread = new Thread(runnable, "scrcpy-control-writer"); thread.setDaemon(true); return thread; },
+            new ThreadPoolExecutor.AbortPolicy());
     private volatile boolean closed;
     private volatile String serverLog = "";
     private AdbTransport processTransport, videoTransport, controlTransport;
-    private AdbTransport.AdbStream processStream, videoStream, controlStream;
-    private DataInputStream videoInput;
+    private AdbTransport audioTransport;
+    private AdbTransport.AdbStream processStream, videoStream, audioStream, controlStream;
+    private DataInputStream videoInput, audioInput;
 
     ScrcpySession(Context context, String host, int width, int height, int dpi) {
+        this(context, host, width, height, dpi, 4000000, 30, 0);
+    }
+
+    ScrcpySession(Context context, String host, int width, int height, int dpi,
+                  int videoBitRate, int maxFps, int maxSize) {
         if (context == null || host == null || width < 2 || height < 2 || width > 4096 || height > 4096 || dpi < 72 || dpi > 640) {
             throw new IllegalArgumentException("Scrcpy display profile");
+        }
+        if (videoBitRate < 250000 || videoBitRate > 20000000 || maxFps < 1 || maxFps > 60 || maxSize < 0 || maxSize > 4096) {
+            throw new IllegalArgumentException("Scrcpy stream profile");
         }
         this.context = context.getApplicationContext();
         this.host = host;
@@ -42,6 +56,9 @@ final class ScrcpySession implements Closeable {
         this.width = width;
         this.height = height;
         this.dpi = dpi;
+        this.videoBitRate = videoBitRate;
+        this.maxFps = maxFps;
+        this.maxSize = maxSize;
         this.scid = String.format(Locale.ROOT, "%08x", (int) (System.nanoTime() & 0x7fffffff));
         this.socketName = "scrcpy_" + scid;
     }
@@ -56,12 +73,17 @@ final class ScrcpySession implements Closeable {
         int dummy = readOneByte();
         if (dummy != 0) throw new IOException("Scrcpy server startup failed: " + serverLog);
         videoInput = new DataInputStream(new AdbStreamInputStream(videoStream));
+        StreamConnection audio = openAbstract("localabstract:" + socketName);
+        audioTransport = audio.transport;
+        audioStream = audio.stream;
+        audioInput = new DataInputStream(new AdbStreamInputStream(audioStream));
         StreamConnection control = openAbstract("localabstract:" + socketName);
         controlTransport = control.transport;
         controlStream = control.stream;
     }
 
     DataInputStream videoInput() { return videoInput; }
+    DataInputStream audioInput() { return audioInput; }
     void verifyVideoCodec() throws IOException { com.carterminal.common.ScrcpyVideoProtocol.verifyCodec(videoInput); }
     int displayWidth() { return width; }
     int displayHeight() { return height; }
@@ -69,12 +91,37 @@ final class ScrcpySession implements Closeable {
 
     void sendControl(byte[] message) {
         if (closed || message == null || controlStream == null || controlWriter.isShutdown()) return;
-        try {
-            controlWriter.execute(() -> {
-                try { controlStream.write(message); }
-                catch (Exception e) { serverLog = "Scrcpy control channel: " + e.getMessage(); }
-            });
-        } catch (RejectedExecutionException ignored) { }
+        byte[] copy = message.clone();
+        ControlWrite task = new ControlWrite(copy);
+        synchronized (controlWriter) {
+            if (isMove(copy)) controlWriter.getQueue().removeIf(queued -> queued instanceof ControlWrite
+                    && ((ControlWrite) queued).samePointerMove(copy));
+            else if (isPointerEdge(copy)) controlWriter.getQueue().removeIf(queued -> queued instanceof ControlWrite
+                    && ((ControlWrite) queued).samePointerMove(copy));
+            try { controlWriter.execute(task); }
+            catch (RejectedExecutionException full) {
+                if (isMove(copy)) return;
+                controlWriter.getQueue().removeIf(queued -> queued instanceof ControlWrite && ((ControlWrite) queued).move());
+                try { controlWriter.execute(task); } catch (RejectedExecutionException ignored) { }
+            }
+        }
+    }
+
+    private static boolean isMove(byte[] message) { return message.length == 32 && message[0] == 2 && message[1] == 2; }
+    private static boolean isPointerEdge(byte[] message) { return message.length == 32 && message[0] == 2 && (message[1] == 0 || message[1] == 1); }
+
+    private final class ControlWrite implements Runnable {
+        private final byte[] message;
+        ControlWrite(byte[] message) { this.message = message; }
+        boolean move() { return isMove(message); }
+        boolean samePointerMove(byte[] other) {
+            return move() && other.length == 32 && other[0] == 2 && java.nio.ByteBuffer.wrap(message, 2, 8).getLong()
+                    == java.nio.ByteBuffer.wrap(other, 2, 8).getLong();
+        }
+        @Override public void run() {
+            try { if (!closed && controlStream != null) controlStream.write(message); }
+            catch (Exception e) { serverLog = "Scrcpy control channel: " + e.getMessage(); }
+        }
     }
 
     private void installServerAsset() throws Exception {
@@ -115,9 +162,10 @@ final class ScrcpySession implements Closeable {
     private void startServer(String launcher) throws Exception {
         int edge = Math.max(width, height);
         String command = "CLASSPATH=" + REMOTE_JAR + " app_process / com.genymobile.scrcpy.Server " + VERSION
-                + " log_level=warn scid=" + scid + " tunnel_forward=true video=true audio=false control=true"
+                + " log_level=warn scid=" + scid + " tunnel_forward=true video=true audio=true control=true"
                 + " send_dummy_byte=true send_device_meta=false send_stream_meta=true send_frame_meta=true"
-                + " video_codec=h264 video_bit_rate=5000000 max_fps=30 max_size=" + edge
+                + " video_codec=h264 video_bit_rate=" + videoBitRate + " max_fps=" + maxFps + " max_size=" + (maxSize == 0 ? edge : maxSize)
+                + " audio_codec=aac audio_bit_rate=128000"
                 + " new_display=" + width + "x" + height + "/" + dpi
                 + " vd_system_decorations=true cleanup=true"
                 + (launcher == null ? "" : " start_app=" + launcher);
@@ -141,9 +189,13 @@ final class ScrcpySession implements Closeable {
     }
 
     private int readOneByte() throws IOException {
+        return readOneByte(videoStream);
+    }
+
+    private int readOneByte(AdbTransport.AdbStream stream) throws IOException {
         byte[] one = new byte[1];
-        int n = videoStream.read(one);
-        if (n != 1) throw new IOException("Scrcpy video socket closed before startup");
+        int n = stream.read(one);
+        if (n != 1) throw new IOException("Scrcpy socket closed before startup");
         return one[0] & 255;
     }
 
@@ -170,9 +222,10 @@ final class ScrcpySession implements Closeable {
     @Override public void close() {
         closed = true;
         controlWriter.shutdownNow();
-        closeQuietly(controlStream); closeQuietly(videoStream); closeQuietly(processStream);
-        closeQuietly(controlTransport); closeQuietly(videoTransport); closeQuietly(processTransport);
+        closeQuietly(controlStream); closeQuietly(audioStream); closeQuietly(videoStream); closeQuietly(processStream);
+        closeQuietly(controlTransport); closeQuietly(audioTransport); closeQuietly(videoTransport); closeQuietly(processTransport);
         try { if (videoInput != null) videoInput.close(); } catch (Exception ignored) { }
+        try { if (audioInput != null) audioInput.close(); } catch (Exception ignored) { }
     }
 
     private static void closeQuietly(Closeable closeable) {

@@ -13,11 +13,11 @@ Audited upstream **scrcpy v5.0.1**, commit `a60891aea193d92e7e5c3942700eca63f9d1
 
 ## CarTerminal implementation and limits
 
-The paired app-based mode remains the fallback: Android `MediaProjection` + hardware H.264 `MediaCodec` on the phone, hardware `MediaCodec` decode on TEYES, and the existing authenticated connection. The integration branch now also has an experimental ADB/Scrcpy path: the client uploads the pinned server, requests a secondary display, parses H.264 stream metadata and sends live pointer/key messages. This code has not yet passed CI or run on devices. The first implementation disables Scrcpy audio, uses a fixed 5 Mbps / 30 FPS profile, and requires TCP ADB port 5555 to be enabled and authorized in advance.
+The paired app-based mode remains the fallback: Android `MediaProjection` + hardware H.264 `MediaCodec` on the phone, hardware `MediaCodec` decode on TEYES, and the existing authenticated connection. The Scrcpy path uploads the pinned server, requests a secondary display, parses H.264, forwards live touch/key/text messages, and exposes resolution cap, FPS, and bitrate settings. The initial video/input version passed CI. The current tranche adds an AAC decoder and AudioTrack output over Scrcpy's separate audio channel; it requires Android 11+ on Redmi and TEYES AAC decoder support. Audio/UI changes are pending CI; no device run has occurred. ADB port 5555 must be enabled and authorized in advance.
 
 The stock launcher remains the Android default. CarHome remains available as an optional HOME app and is not selected automatically. This permits the stock launcher to follow its own portrait/landscape behavior.
 
-The paired fallback cannot force the stock launcher into a new resolution/DPI. The Scrcpy virtual display requires Android 10+ on Redmi; Android 8.1 on TEYES is acceptable as a video decoder client, but codec support/performance must be checked there. Launcher compatibility with secondary displays is device-dependent. Audio is not enabled in the Scrcpy path; Bluetooth remains the current audio option. Camera priority, ACC, steering buttons, microphone return, and automatic ADB reconnect remain unimplemented or unverified.
+The paired fallback cannot force the stock launcher into a new resolution/DPI. The Scrcpy virtual display requires Android 10+ on Redmi; system audio capture requires Android 11+. Android 8.1 on TEYES is acceptable as a video decoder client, but H.264/AAC decoder support and performance must be checked there. Launcher compatibility with secondary displays is device-dependent. Camera priority, ACC, steering buttons, microphone return, and automatic ADB pairing remain unimplemented or unverified.
 
 ## Device checks still required
 

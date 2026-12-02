@@ -4,7 +4,7 @@
 
 The existing paired Wi-Fi video mode still mirrors the phone's physical display. A separate experimental Scrcpy path is now wired in the client: it uploads the pinned server through ADB, requests a virtual display at the TEYES resolution/DPI, decodes H.264 with Android `MediaCodec`, and maps live multi-pointer events to Scrcpy's control channel. The UI offers portrait and landscape profiles and attempts to start the phone's selected HOME package on the virtual display.
 
-This path is not a ready release yet. It has not passed CI after the integration changes and has not been tested on the Redmi or TEYES. It also needs Android 10+ on the phone for Scrcpy's independent-display feature, enabled ADB over TCP port 5555, and one-time host-key approval on the phone. Failure currently reports an error; fall back to the existing physical-display mode manually.
+The initial video/input implementation passed CI and produced signed APKs; the current audio and quality-controls changes still need their CI run. Nothing has been tested on the Redmi or TEYES. Independent display needs Android 10+ on the phone, ADB over TCP port 5555, and one-time host-key approval. Audio playback capture needs Android 11+; on older versions Scrcpy reports audio unavailable while video can continue. Exit returns to the physical-display fallback.
 
 ## Scrcpy path audited
 
@@ -14,9 +14,9 @@ The TEYES Android client cannot use scrcpy's SDL/FFmpeg desktop client as-is. Th
 
 ## Remaining work
 
-1. Pass CI after the Scrcpy client wiring and produce signed APKs without publishing until build/tests succeed.
-2. Verify ADB reconnect, server process cleanup, pointer-up handling, and stream restart after surface recreation; add an automatic fallback from a failed Scrcpy start to the paired physical stream.
-3. Check how the stock launcher behaves on the secondary display; add an explicit app-selection fallback if HOME cannot run there.
+1. Pass CI for the AAC audio receiver and user-selectable resolution cap, FPS, and bitrate.
+2. Verify codec support and A/V timing in CI where possible; actual performance, phone heat, and DSP routing require the devices.
+3. Check how the stock launcher behaves on the secondary display; add an app-selection fallback if HOME cannot run there.
 4. Test on Redmi 9C NFC and TEYES X1 while parked. CI cannot validate OEM display policies, input, camera priority, audio, or thermal behavior.
 
 ## Device-dependent requirement
@@ -25,4 +25,4 @@ The first ADB authorization must be completed on the phone (or with a previously
 
 ## Implementation progress
 
-The branch contains ADB v1 framing and RSA authorization, a pinned unmodified Scrcpy v5.0.1 server package with Apache-2.0 license, a video stream parser, and the initial client launch/decode/touch path. The current edit is not yet CI-verified. ADB pairing/discovery is not automated; TCP ADB must already be enabled. System audio is disabled in this first Scrcpy mode. Do not describe the feature as field-tested until physical-device checks are complete.
+The branch contains ADB v1 framing and RSA authorization, pinned unmodified Scrcpy v5.0.1 server package with Apache-2.0 license, a video parser, and client launch/decode/touch. The first client tranche passed CI. This tranche adds AAC audio decode and quality settings and is pending CI. ADB pairing/discovery is not automated; TCP ADB must already be enabled. Do not describe the feature as field-tested until physical-device checks are complete.
