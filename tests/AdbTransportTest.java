@@ -33,6 +33,9 @@ class AdbTransportTest {
                     AdbProtocol.Packet open = AdbProtocol.read(in);
                     require(open.command == AdbProtocol.OPEN && new String(open.data, StandardCharsets.UTF_8).equals("shell:echo\0"), "shell OPEN missing");
                     AdbProtocol.write(out, new AdbProtocol.Packet(AdbProtocol.OKAY, 77, open.arg0, new byte[0]));
+                    AdbProtocol.Packet request = AdbProtocol.read(in);
+                    require(request.command == AdbProtocol.WRTE && new String(request.data, StandardCharsets.UTF_8).equals("input"), "host WRTE missing");
+                    AdbProtocol.write(out, new AdbProtocol.Packet(AdbProtocol.OKAY, 77, open.arg0, new byte[0]));
                     AdbProtocol.write(out, new AdbProtocol.Packet(AdbProtocol.WRTE, 77, open.arg0, "ok".getBytes(StandardCharsets.UTF_8)));
                     AdbProtocol.Packet ack = AdbProtocol.read(in);
                     require(ack.command == AdbProtocol.OKAY && ack.arg0 == open.arg0 && ack.arg1 == 77, "WRTE not acknowledged");
@@ -41,8 +44,11 @@ class AdbTransportTest {
             });
             daemon.start();
             try (AdbTransport adb = AdbTransport.connect("127.0.0.1", listener.getLocalPort(), dir.resolve("adbkey"), 10000)) {
-                byte[] output = adb.shell("echo", 1024);
-                require(new String(output, StandardCharsets.UTF_8).equals("ok"), "shell response mismatch");
+                try(AdbTransport.AdbStream stream=adb.open("shell:echo")) {
+                    stream.write("input".getBytes(StandardCharsets.UTF_8));
+                    byte[] output=new byte[16];int n=stream.read(output);
+                    require(new String(output,0,n,StandardCharsets.UTF_8).equals("ok"), "shell response mismatch");
+                }
             }
             daemon.join(10000);
             require(!daemon.isAlive() && result[0] == null, "mock adbd failed");
