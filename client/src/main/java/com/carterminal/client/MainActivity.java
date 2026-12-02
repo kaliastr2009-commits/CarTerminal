@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
  Button update=new Button(this);update.setText("Установить обновление");l.addView(update);
  update.setOnClickListener(v->installTerminalUpdate());
  Button connect=new Button(this);connect.setText("Подключиться");l.addView(connect);
- Button adbCheck=new Button(this);adbCheck.setText("Проверить ADB-соединение");l.addView(adbCheck);adbCheck.setOnClickListener(v->checkAdb(adbCheck));TextView adbNote=new TextView(this);adbNote.setText("Scrcpy подключается через ADB: точка доступа Redmi не нужна. Подключите Redmi и TEYES к одной Wi‑Fi-сети (роутер или точка доступа TEYES), затем включите на Redmi «Беспроводную отладку» и выполните ADB-сопряжение ниже. Обычная кнопка «Подключиться» — старый PIN-режим.");l.addView(adbNote);Button adbPair=new Button(this);adbPair.setText("Сопрячь ADB по Wi‑Fi (Android 11+)");l.addView(adbPair);adbPair.setOnClickListener(v->AdbWifiPairingDialog.show(this,configuredAdbHost(),(host,port)->getSharedPreferences("wireless_adb",0).edit().putString("host",host).putInt("port",port).putBoolean("paired",true).apply()));
+ Button adbCheck=new Button(this);adbCheck.setText("Проверить ADB-соединение");l.addView(adbCheck);adbCheck.setOnClickListener(v->checkAdb(adbCheck));TextView adbNote=new TextView(this);adbNote.setText("Scrcpy подключается через ADB: точка доступа Redmi не нужна. Подключите Redmi и TEYES к одной Wi‑Fi-сети (роутер или точка доступа TEYES), затем включите на Redmi «Беспроводную отладку» и выполните ADB-сопряжение ниже. Обычная кнопка «Подключиться» — старый PIN-режим.");l.addView(adbNote);Button adbPair=new Button(this);adbPair.setText("Сопрячь ADB по Wi‑Fi (Android 11+)");l.addView(adbPair);adbPair.setOnClickListener(v->AdbWifiPairingDialog.show(this,configuredAdbHost(),(host,port)->getSharedPreferences("wireless_adb",0).edit().putString("host",host).putInt("port",port).putBoolean("paired",true).apply()));Button diagnostics=new Button(this);diagnostics.setText("Диагностика подключения");l.addView(diagnostics);diagnostics.setOnClickListener(v->showConnectionDiagnostics());
  Button scrcpy=new Button(this);scrcpy.setText("Запустить Scrcpy — виртуальный экран");l.addView(scrcpy);scrcpy.setOnClickListener(v->chooseScrcpyOrientation());
  qualityButton=new Button(this);l.addView(qualityButton);updateScrcpyQualityLabel();qualityButton.setOnClickListener(v->chooseScrcpyQuality());
  Button reset=new Button(this);reset.setText("Сбросить сопряжение");l.addView(reset);
@@ -58,9 +58,26 @@ public class MainActivity extends Activity {
  }).start();
  });
  }
+ private void showConnectionDiagnostics(){
+  android.content.SharedPreferences adb=getSharedPreferences("wireless_adb",0);
+  android.net.wifi.WifiManager wifi=(android.net.wifi.WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+  boolean wifiEnabled=wifi!=null&&wifi.isWifiEnabled();
+  String ip="не получен";
+  if(wifi!=null)try{int value=wifi.getConnectionInfo().getIpAddress();if(value!=0)ip=(value&255)+"."+((value>>>8)&255)+"."+((value>>>16)&255)+"."+((value>>>24)&255);}catch(Exception ignored){}
+  String savedHost=adb.getString("host","—");
+  int port=adb.getInt("port",0);
+  StringBuilder report=new StringBuilder();
+  report.append("Wi‑Fi TEYES: ").append(wifiEnabled?"включён":"выключен").append("\nIP магнитолы: ").append(ip);
+  report.append("\nADB Wi‑Fi: ").append(adb.getBoolean("paired",false)?"сопряжён":"не сопряжён");
+  report.append("\nТелефон: ").append(savedHost).append(port>0?":"+port:"");
+  report.append("\n\nДля Scrcpy подключите оба устройства к одной локальной Wi‑Fi сети. Точка доступа Redmi не нужна. Если порт изменился, проверка ADB выполнит поиск через mDNS.");
+  new AlertDialog.Builder(this).setTitle("Диагностика подключения").setMessage(report.toString()).setPositiveButton("Проверить ADB", (d,w)->{
+   Button check=new Button(this);checkAdb(check);
+  }).setNegativeButton("Закрыть",null).show();
+ }
  private String configuredAdbHost(){return getSharedPreferences("wireless_adb",0).getString("host",pairingClient==null?null:pairingClient.getPhoneAddress());}
  private int configuredAdbPort(){return getSharedPreferences("wireless_adb",0).getInt("port",5555);}
- private AdbTransport connectConfiguredAdb(String host,int timeout)throws Exception{android.content.SharedPreferences p=getSharedPreferences("wireless_adb",0);java.nio.file.Path key=getNoBackupFilesDir().toPath().resolve("adbkey");if(p.getBoolean("paired",false))return AdbWirelessTransport.connect(host,p.getInt("port",0),key,AdbTlsIdentity.loadOrCreateCertificatePem(key),timeout);return AdbTransport.connect(host,5555,key,timeout);}
+ private AdbTransport connectConfiguredAdb(String host,int timeout)throws Exception{android.content.SharedPreferences p=getSharedPreferences("wireless_adb",0);java.nio.file.Path key=getNoBackupFilesDir().toPath().resolve("adbkey");if(p.getBoolean("paired",false))return AdbMdnsResolver.connect(this,host,p.getInt("port",0),key,AdbTlsIdentity.loadOrCreateCertificatePem(key),timeout);return AdbTransport.connect(host,5555,key,timeout);}
  private void checkAdb(Button button){if(pairingBusy)return;String host=configuredAdbHost();if(host==null){status.setText("Сначала подключите Redmi и TEYES к одной Wi‑Fi-сети и выполните ADB-сопряжение");return;}button.setEnabled(false);status.setText("Проверяю ADB-соединение…");new Thread(()->{String result;try(AdbTransport adb=connectConfiguredAdb(host,60000)){String release=new String(adb.shell("getprop ro.build.version.release",256),java.nio.charset.StandardCharsets.UTF_8).trim();if(release.isEmpty())throw new IOException("ADB не вернул версию Android");result="ADB подключён. Android "+release;}catch(Exception e){result="ADB недоступен: "+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}final String message=result;runOnUiThread(()->{button.setEnabled(true);if(!isFinishing()&&!isDestroyed()&&status!=null)status.setText(message);});}).start();}
  private void chooseScrcpyOrientation(){String host=configuredAdbHost();if(host==null){status.setText("Сначала выполните «Сопрячь ADB по Wi‑Fi». Точка доступа телефона не нужна: Redmi и TEYES должны быть в одной Wi‑Fi-сети.");return;}android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();getWindowManager().getDefaultDisplay().getRealMetrics(metrics);int w=Math.max(2,metrics.widthPixels),h=Math.max(2,metrics.heightPixels),dpi=Math.max(72,metrics.densityDpi);new AlertDialog.Builder(this).setTitle("Виртуальный экран Redmi").setItems(new String[]{"Вертикально ("+Math.min(w,h)+" × "+Math.max(w,h)+")","Горизонтально ("+Math.max(w,h)+" × "+Math.min(w,h)+")"},(d,which)->startScrcpy(host,which==0?Math.min(w,h):Math.max(w,h),which==0?Math.max(w,h):Math.min(w,h),dpi)).show();}
  private void updateScrcpyQualityLabel(){if(qualityButton==null)return;android.content.SharedPreferences p=getSharedPreferences("scrcpy",0);qualityButton.setText("Качество Scrcpy · "+(p.getInt("max_size",0)==0?"TEYES":p.getInt("max_size",0))+" px · "+p.getInt("fps",30)+" FPS · "+(p.getInt("bitrate",4000000)/1000000.0)+" Мбит/с");}
