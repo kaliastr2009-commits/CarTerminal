@@ -16,11 +16,11 @@ import java.nio.ByteBuffer;
 final class ScrcpyAudioPlayer {
     private ScrcpyAudioPlayer() {}
 
-    static void play(DataInputStream input, BooleanSupplier active, ScrcpyPlaybackClock clock) throws Exception {
+    static void play(DataInputStream input, BooleanSupplier active, ScrcpyPlaybackClock clock, PacketListener listener) throws Exception {
         int codecId = ScrcpyAudioProtocol.readCodecId(input);
         if (codecId == ScrcpyAudioProtocol.DISABLED) throw new IOException("Scrcpy сообщил: системный звук недоступен на этом Android");
         if (codecId == ScrcpyAudioProtocol.RAW) {
-            playRaw(input, active, clock);
+            playRaw(input, active, clock, listener);
             return;
         }
         if (codecId != ScrcpyAudioProtocol.AAC && codecId != ScrcpyAudioProtocol.OPUS)
@@ -41,6 +41,7 @@ final class ScrcpyAudioPlayer {
             while (active.getAsBoolean()) {
                 ScrcpyVideoProtocol.Item item = ScrcpyVideoProtocol.readItem(input);
                 if (item.session) throw new IOException("Unexpected session header in Scrcpy audio stream");
+                if (listener != null) listener.onPacket(codecId, item);
                 int index = decoder.dequeueInputBuffer(100000);
                 if (index < 0) {
                     track = drain(decoder, track, clock, active);
@@ -61,11 +62,12 @@ final class ScrcpyAudioPlayer {
         }
     }
 
-    private static void playRaw(DataInputStream input, BooleanSupplier active, ScrcpyPlaybackClock clock) throws Exception {
+    private static void playRaw(DataInputStream input, BooleanSupplier active, ScrcpyPlaybackClock clock, PacketListener listener) throws Exception {
         AudioTrack track = null;
         try {
             while (active.getAsBoolean()) {
                 ScrcpyVideoProtocol.Item item = ScrcpyVideoProtocol.readItem(input);
+                if (listener != null && !item.session) listener.onPacket(ScrcpyAudioProtocol.RAW, item);
                 if (item.session || item.config || item.data.length == 0) continue;
                 clock.await(item.ptsUs, active::getAsBoolean);
                 if (track == null) track = createRawTrack();
@@ -145,5 +147,6 @@ final class ScrcpyAudioPlayer {
         return track;
     }
 
+    interface PacketListener { void onPacket(int codecId, ScrcpyVideoProtocol.Item item); }
     interface BooleanSupplier { boolean getAsBoolean(); }
 }

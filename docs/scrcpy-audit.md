@@ -1,4 +1,4 @@
-# Scrcpy integration audit for CarTerminal v0.4.9
+# Scrcpy integration audit for CarTerminal v0.5.0
 
 Audited upstream **scrcpy v5.0.1**, commit `a60891aea193d92e7e5c3942700eca63f9d19a5f` ([source](https://github.com/Genymobile/scrcpy/tree/v5.0.1)). License: Apache-2.0 ([LICENSE](https://github.com/Genymobile/scrcpy/blob/v5.0.1/LICENSE)). CarTerminal packages the pinned upstream Android server JAR and includes its license and notice assets; the TEYES-facing Android client is CarTerminal code because upstream's desktop client uses SDL/FFmpeg and is not an Android APK.
 
@@ -20,7 +20,7 @@ CarTerminal also provides an app-private diagnostic log in both client and serve
 
 - **Physical phone screen off:** the Scrcpy display-power command is present, but its effect with a virtual display must be confirmed on Redmi. Do not treat this as verified screen-off operation.
 - **Clipboard synchronization:** phone-to-TEYES sync is implemented as an opt-in while the Scrcpy session is active; it must still be checked on the actual Redmi/TEYES pair. Sensitive clipboard content may be copied, so the setting remains off by default.
-- **Recording:** no video/audio recording or file management UI yet.
+- **Recording:** optional bounded H.264/AAC MP4 capture and share sheet are implemented. Requires AAC; validate MP4 playback, A/V sync, storage behavior, and hardware load on Redmi/TEYES.
 - **ADB over USB/OTG:** current client is an ADB-over-Wi-Fi host; TEYES USB-host/OTG ADB discovery and transport are not implemented.
 - **Microphone return:** TEYES microphone audio is not sent to Redmi. Scrcpy does not provide this route; Android app-level microphone injection is not available as a normal unprivileged feature.
 - **Camera forwarding:** Scrcpy camera capture requires newer Android support than the Redmi's Android 11 generation. CarTerminal keeps TEYES reverse/360 camera functions untouched and does not intercept their display.

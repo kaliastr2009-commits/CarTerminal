@@ -5,4 +5,4 @@
 <application android:label="CarTerminal client" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
 <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="unspecified" android:configChanges="orientation|screenSize"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
 <receiver android:name=".BootReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
-</application></manifest>
+<provider android:name=".RecordingProvider" android:authorities="${applicationId}.recordings" android:exported="false" android:grantUriPermissions="true"/></application></manifest>

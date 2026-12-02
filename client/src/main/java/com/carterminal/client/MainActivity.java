@@ -8,7 +8,7 @@ public class MainActivity extends Activity {
  private boolean autoConnect=true;
  private final Runnable reconnect=new Runnable(){public void run(){if(isFinishing()||isDestroyed())return;if(autoConnect&&!videoMode&&!pairingBusy&&!installingUpdate&&pairingClient.isPaired()&&pairingClient.getPhoneAddress()!=null)connectSaved();reconnectHandler.postDelayed(this,3000);}};
  EditText pin; boolean pairingBusy; boolean videoMode; PairingClient pairingClient;TextView status;FrameLayout root,canvas;SurfaceView video;volatile java.net.Socket socket;volatile DataOutputStream out;volatile boolean running;volatile int generation;Thread worker;ScheduledExecutorService tx;int vw,vh;long gestureStart;boolean gesture;final LinkedHashMap<Integer,InputStroke> touchStrokes=new LinkedHashMap<>();
- private volatile ScrcpySession scrcpySession;private Button scrcpyExitButton,qualityButton;private final LinkedHashMap<Integer,float[]> scrcpyPointers=new LinkedHashMap<>();private volatile int scrcpyInputWidth,scrcpyInputHeight;
+ private volatile ScrcpySession scrcpySession;private volatile ScrcpyRecorder scrcpyRecorder;private volatile File lastRecording;private Button scrcpyExitButton,qualityButton;private final LinkedHashMap<Integer,float[]> scrcpyPointers=new LinkedHashMap<>();private volatile int scrcpyInputWidth,scrcpyInputHeight;
  private static final class InputStroke{final long downAt;long upAt=-1;final ArrayList<Float> points=new ArrayList<>();InputStroke(long time,float x,float y){downAt=time;sample(x,y);}void sample(float x,float y){int n=points.size();if(n>=TouchGesture.MAX_SAMPLES*2){points.set(n-2,x);points.set(n-1,y);}else{points.add(x);points.add(y);}}}
  public void onCreate(Bundle b){super.onCreate(b);CarLog.installCrashHandler(this);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);root=new FrameLayout(this);setContentView(root);pairingClient=new PairingClient(this);updateWorker=new TerminalUpdateWorker(this);updateWorker.start();setup();if(pairingClient.isPaired())connectSaved();}
  private void immersive(boolean enabled){getWindow().getDecorView().setSystemUiVisibility(enabled?(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE):0);}
@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
  private int displayMode(){return Math.min(1,Math.max(0,getSharedPreferences("display",0).getInt("mode",0)));}
  void fitVideo(){if(!videoMode||canvas==null||video==null||vw<=0||vh<=0||canvas.getWidth()<=0||canvas.getHeight()<=0)return;VideoLayout.Size size=VideoLayout.compute(vw,vh,canvas.getWidth(),canvas.getHeight(),displayMode()==1);cancelTouch();video.setLayoutParams(new FrameLayout.LayoutParams(size.width,size.height,Gravity.CENTER));video.post(()->{if(videoMode&&video!=null)CarLog.add(this,displayInfo());});}
  String displayInfo(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();getWindowManager().getDefaultDisplay().getRealMetrics(m);return "TEYES: "+m.widthPixels+" × "+m.heightPixels+" px / "+m.densityDpi+" dpi\nПоток Redmi: "+vw+" × "+vh+" px\nОкно: "+root.getWidth()+" × "+root.getHeight()+"\nОбласть вывода: "+(canvas==null?"—":canvas.getWidth()+" × "+canvas.getHeight())+"\nВидео: "+(video==null?"—":video.getWidth()+" × "+video.getHeight());}
- void chooseDisplay(){String fit=(displayMode()==0?"✓ ":"")+"Показать целиком (поля)";String crop=(displayMode()==1?"✓ ":"")+"Заполнить экран (обрезка краёв)";String[] actions={fit,crop,"Назад","Домой","Недавние приложения","Уведомления","Быстрые настройки","Громкость +","Громкость −","Вкл/выкл звук телефона","Ввести текст (не пароль)","Размеры и диагностика","Scrcpy — виртуальный экран"};new android.app.AlertDialog.Builder(this).setTitle("Управление телефоном").setItems(actions,(dialog,which)->{if(which==0||which==1){getSharedPreferences("display",0).edit().putInt("mode",which).apply();fitVideo();}else if(which==2)sendRemoteAction(RemoteControl.BACK);else if(which==3)sendRemoteAction(RemoteControl.HOME);else if(which==4)sendRemoteAction(RemoteControl.RECENTS);else if(which==5)sendRemoteAction(RemoteControl.NOTIFICATIONS);else if(which==6)sendRemoteAction(RemoteControl.QUICK_SETTINGS);else if(which==7)sendRemoteAction(RemoteControl.VOLUME_UP);else if(which==8)sendRemoteAction(RemoteControl.VOLUME_DOWN);else if(which==9)sendRemoteAction(RemoteControl.MUTE);else if(which==10)requestText();else if(which==11)new android.app.AlertDialog.Builder(this).setTitle("Диагностика экрана").setMessage(displayInfo()).setPositiveButton("OK",null).show();else chooseScrcpyOrientation();}).show();}
+ void chooseDisplay(){String fit=(displayMode()==0?"✓ ":"")+"Показать целиком (поля)";String crop=(displayMode()==1?"✓ ":"")+"Заполнить экран (обрезка краёв)";String[] actions={fit,crop,"Назад","Домой","Недавние приложения","Уведомления","Быстрые настройки","Громкость +","Громкость −","Вкл/выкл звук телефона","Ввести текст (не пароль)","Размеры и диагностика","Запись MP4 / отправка последней","Scrcpy — виртуальный экран"};new android.app.AlertDialog.Builder(this).setTitle("Управление телефоном").setItems(actions,(dialog,which)->{if(which==0||which==1){getSharedPreferences("display",0).edit().putInt("mode",which).apply();fitVideo();}else if(which==2)sendRemoteAction(RemoteControl.BACK);else if(which==3)sendRemoteAction(RemoteControl.HOME);else if(which==4)sendRemoteAction(RemoteControl.RECENTS);else if(which==5)sendRemoteAction(RemoteControl.NOTIFICATIONS);else if(which==6)sendRemoteAction(RemoteControl.QUICK_SETTINGS);else if(which==7)sendRemoteAction(RemoteControl.VOLUME_UP);else if(which==8)sendRemoteAction(RemoteControl.VOLUME_DOWN);else if(which==9)sendRemoteAction(RemoteControl.MUTE);else if(which==10)requestText();else if(which==11)new android.app.AlertDialog.Builder(this).setTitle("Диагностика экрана").setMessage(displayInfo()).setPositiveButton("OK",null).show();else if(which==12)manageRecording();else chooseScrcpyOrientation();}).show();}
  private void sendRemoteAction(int action){try{sendRemotePacket(RemoteControl.encode(action));}catch(IOException ignored){}}
  private void sendRemoteText(String text){try{sendRemotePacket(RemoteControl.encodeText(text));}catch(IOException ignored){}}
  private void sendRemotePacket(byte[] data){DataOutputStream o=out;ScheduledExecutorService q=tx;if(o!=null&&q!=null&&!q.isShutdown())try{q.execute(()->{try{if(out==o)Wire.send(o,Wire.GESTURE,data);}catch(Exception ex){if(out==o)closeSocket();}});}catch(RejectedExecutionException ignored){}}
@@ -117,11 +117,11 @@ public class MainActivity extends Activity {
   Thread t=new Thread(()->{int retry=0;while(videoMode&&generation==g&&surface.isValid()){
    ScrcpySession session=null;MediaCodec decoder=null;Thread audioWorker=null;ScrcpyPlaybackClock playbackClock=new ScrcpyPlaybackClock();
    try{
-    android.content.SharedPreferences profile=getSharedPreferences("scrcpy",0);session=new ScrcpySession(this,host,width,height,dpi,profile.getInt("bitrate",4000000),profile.getInt("fps",30),profile.getInt("max_size",0));session.setClipboardListener(text->runOnUiThread(()->applyPhoneClipboard(text)));scrcpySession=session;session.connect();DataInputStream input=session.videoInput();session.verifyVideoCodec();final ScrcpySession connected=session;audioWorker=new Thread(()->{try{ScrcpyAudioPlayer.play(connected.audioInput(),()->videoMode&&generation==g,playbackClock);}catch(Exception audioError){CarLog.add(this,"Scrcpy audio unavailable: "+audioError.getMessage());}},"carterminal-scrcpy-audio");audioWorker.setDaemon(true);audioWorker.start();retry=0;
+    android.content.SharedPreferences profile=getSharedPreferences("scrcpy",0);session=new ScrcpySession(this,host,width,height,dpi,profile.getInt("bitrate",4000000),profile.getInt("fps",30),profile.getInt("max_size",0));session.setClipboardListener(text->runOnUiThread(()->applyPhoneClipboard(text)));scrcpySession=session;session.connect();DataInputStream input=session.videoInput();session.verifyVideoCodec();final ScrcpySession connected=session;audioWorker=new Thread(()->{try{ScrcpyAudioPlayer.play(connected.audioInput(),()->videoMode&&generation==g,playbackClock,(codec,item)->{ScrcpyRecorder recorder=scrcpyRecorder;if(recorder!=null)recorder.audio(codec,item);});}catch(Exception audioError){CarLog.add(this,"Scrcpy audio unavailable: "+audioError.getMessage());}},"carterminal-scrcpy-audio");audioWorker.setDaemon(true);audioWorker.start();retry=0;
     while(videoMode&&generation==g&&surface.isValid()){
      ScrcpyVideoProtocol.Item item=ScrcpyVideoProtocol.readItem(input);
      if(item.session){if(decoder!=null){decoder.stop();decoder.release();}vw=item.width;vh=item.height;scrcpyPointers.clear();MediaFormat format=MediaFormat.createVideoFormat("video/avc",vw,vh);format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE,8*1024*1024);decoder=MediaCodec.createDecoderByType("video/avc");decoder.configure(format,surface,null,0);decoder.start();runOnUiThread(()->{if(generation==g)fitVideo();});continue;}
-     if(decoder==null)throw new IOException("Scrcpy не прислал параметры виртуального экрана");int index=decoder.dequeueInputBuffer(10000);if(index<0){drainScrcpy(decoder,false,playbackClock);index=decoder.dequeueInputBuffer(10000);}if(index<0)continue;ByteBuffer buffer=decoder.getInputBuffer(index);buffer.clear();if(item.data.length>buffer.remaining())throw new IOException("Кадр Scrcpy слишком большой");buffer.put(item.data);int flags=item.config?MediaCodec.BUFFER_FLAG_CODEC_CONFIG:(item.keyFrame?MediaCodec.BUFFER_FLAG_KEY_FRAME:0);decoder.queueInputBuffer(index,0,item.data.length,item.ptsUs,flags);drainScrcpy(decoder,true,playbackClock);runOnUiThread(()->{if(generation==g&&status!=null)status.setVisibility(View.GONE);});
+     ScrcpyRecorder recorder=scrcpyRecorder;if(recorder!=null)recorder.video(item,vw,vh);if(decoder==null)throw new IOException("Scrcpy не прислал параметры виртуального экрана");int index=decoder.dequeueInputBuffer(10000);if(index<0){drainScrcpy(decoder,false,playbackClock);index=decoder.dequeueInputBuffer(10000);}if(index<0)continue;ByteBuffer buffer=decoder.getInputBuffer(index);buffer.clear();if(item.data.length>buffer.remaining())throw new IOException("Кадр Scrcpy слишком большой");buffer.put(item.data);int flags=item.config?MediaCodec.BUFFER_FLAG_CODEC_CONFIG:(item.keyFrame?MediaCodec.BUFFER_FLAG_KEY_FRAME:0);decoder.queueInputBuffer(index,0,item.data.length,item.ptsUs,flags);drainScrcpy(decoder,true,playbackClock);runOnUiThread(()->{if(generation==g&&status!=null)status.setVisibility(View.GONE);});
     }
    }catch(Exception e){CarLog.add(this,"Scrcpy session failed: "+e);String msg=e.getMessage()==null?e.getClass().getSimpleName():e.getMessage();runOnUiThread(()->{if(generation==g&&status!=null){status.setText("Scrcpy: "+msg+" · переподключение");status.setVisibility(View.VISIBLE);}});}
    finally{if(decoder!=null)try{decoder.stop();decoder.release();}catch(Exception ignored){}if(session!=null)session.close();if(audioWorker!=null)audioWorker.interrupt();if(scrcpySession==session)scrcpySession=null;}
@@ -129,10 +129,55 @@ public class MainActivity extends Activity {
   }} ,"carterminal-scrcpy");t.setDaemon(true);worker=t;t.start();
  }
  private void drainScrcpy(MediaCodec decoder,boolean render,ScrcpyPlaybackClock clock){MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();int index;while((index=decoder.dequeueOutputBuffer(info,0))>=0){if(render&&info.presentationTimeUs>0)decoder.releaseOutputBuffer(index,clock.toLocalNanoTime(info.presentationTimeUs));else decoder.releaseOutputBuffer(index,render);}}
- private void stopScrcpy(){ScrcpySession session=scrcpySession;scrcpySession=null;scrcpyPointers.clear();if(session!=null)session.close();}
+ private void stopScrcpy(){ScrcpySession session=scrcpySession;scrcpySession=null;scrcpyPointers.clear();if(session!=null)session.close();if(scrcpyRecorder!=null)stopRecording(false);}
  private void sendScrcpyTouch(MotionEvent e,boolean local){ScrcpySession session=scrcpySession;if(session==null||vw<2||vh<2||video==null)return;int action=e.getActionMasked(),index=e.getActionIndex();if(action==MotionEvent.ACTION_CANCEL){for(Map.Entry<Integer,float[]> pointer:new ArrayList<>(scrcpyPointers.entrySet()))sendScrcpyPoint(pointer.getKey(),1,pointer.getValue()[0],pointer.getValue()[1]);scrcpyPointers.clear();return;}if(action==MotionEvent.ACTION_DOWN){scrcpyPointers.clear();sendScrcpyPointer(e,index,0,local);return;}if(action==MotionEvent.ACTION_POINTER_DOWN){sendScrcpyPointer(e,index,0,local);return;}if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP){sendScrcpyPointer(e,index,1,local);return;}if(action==MotionEvent.ACTION_MOVE){for(int i=0;i<e.getPointerCount();i++)sendScrcpyPointer(e,i,2,local);}}
  private void sendScrcpyPointer(MotionEvent e,int index,int action,boolean local){float x=(e.getX(index)-(local?0:video.getLeft()))/Math.max(1f,video.getWidth()),y=(e.getY(index)-(local?0:video.getTop()))/Math.max(1f,video.getHeight());if(x<0||x>1||y<0||y>1)return;int id=e.getPointerId(index);if(action!=1)scrcpyPointers.put(id,new float[]{x,y});else scrcpyPointers.remove(id);sendScrcpyPoint(id,action,x,y);}
  private void sendScrcpyPoint(int id,int action,float x,float y){int tw=Math.max(2,scrcpyInputWidth),th=Math.max(2,scrcpyInputHeight);int px=Math.min(tw-1,Math.max(0,Math.round(x*(tw-1)))),py=Math.min(th-1,Math.max(0,Math.round(y*(th-1))));ScrcpySession session=scrcpySession;if(session!=null)try{session.sendControl(ScrcpyControlProtocol.touch(action,id,px,py,tw,th,action==ScrcpyControlProtocol.ACTION_UP?0:65535,0,0));}catch(IOException ignored){}}
+ private void manageRecording(){
+  if(scrcpyRecorder!=null){
+   new AlertDialog.Builder(this).setTitle("Запись MP4 идёт").setMessage("Остановить фрагмент и открыть меню отправки?")
+    .setNegativeButton("Продолжить",null).setPositiveButton("Остановить и поделиться",(d,w)->stopRecording(true)).show();return;
+  }
+  if(!videoMode||scrcpySession==null){Toast.makeText(this,"Сначала запустите Scrcpy",Toast.LENGTH_SHORT).show();return;}
+  if(!"aac".equals(getSharedPreferences("scrcpy",0).getString("audio_codec","aac"))){
+   new AlertDialog.Builder(this).setTitle("Для MP4 нужен AAC").setMessage("Установите AAC в настройках звука Scrcpy, выйдите из сеанса и запустите его снова. Запись ограничена 10 минутами или 256 МБ.")
+    .setPositiveButton("Понятно",null).show();return;
+  }
+  AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Запись Scrcpy в MP4")
+   .setMessage("Будут записаны H.264-видео и AAC-звук. Каждый файл ограничен 10 минутами и 256 МБ; запись сохраняется в папке CarTerminal и не отправляется автоматически. Запись может расходовать память и заряд.")
+   .setNegativeButton("Отмена",null).setPositiveButton("Начать",(d,w)->startRecording());
+  if(lastRecording!=null&&lastRecording.isFile())dialog.setNeutralButton("Поделиться прошлой", (d,w)->shareRecording(lastRecording));
+  dialog.show();
+ }
+ private void startRecording(){
+  if(scrcpyRecorder!=null||scrcpySession==null)return;
+  try{
+   scrcpyRecorder=new ScrcpyRecorder(this,(file,error)->runOnUiThread(()->{
+    if(file!=null)lastRecording=file;
+    if(!isFinishing()&&!isDestroyed()){
+     if(file==null)Toast.makeText(this,"Запись не сохранена: "+error,Toast.LENGTH_LONG).show();
+     else{Toast.makeText(this,error==null?"MP4 сохранён":"Запись остановлена: "+error,Toast.LENGTH_LONG).show();if(recordingShareRequested)shareRecording(file);}
+    }
+    recordingShareRequested=false;
+   }));
+   recordingShareRequested=false;
+   Toast.makeText(this,"Запись началась; остановить можно в меню Scrcpy",Toast.LENGTH_LONG).show();
+  }catch(Exception error){Toast.makeText(this,"Не удалось начать запись: "+error.getMessage(),Toast.LENGTH_LONG).show();}
+ }
+ private volatile boolean recordingShareRequested;
+ private void stopRecording(boolean share){
+  ScrcpyRecorder recorder=scrcpyRecorder;if(recorder==null){if(share&&lastRecording!=null)shareRecording(lastRecording);return;}
+  recordingShareRequested=share;scrcpyRecorder=null;recorder.stop();
+ }
+ private void shareRecording(File file){
+  if(file==null||!file.isFile())return;
+  try{
+   android.net.Uri uri=RecordingProvider.getUri(this,file);
+   Intent send=new Intent(Intent.ACTION_SEND);send.setType("video/mp4");send.putExtra(Intent.EXTRA_SUBJECT,"CarTerminal recording");
+   send.putExtra(Intent.EXTRA_STREAM,uri);send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+   startActivity(Intent.createChooser(send,"Поделиться записью"));
+  }catch(Exception error){Toast.makeText(this,"Не удалось открыть запись: "+error.getMessage(),Toast.LENGTH_LONG).show();}
+ }
  private void applyPhoneClipboard(String text){if(text==null||text.isEmpty()||!getSharedPreferences("scrcpy",0).getBoolean("clipboard_sync",false))return;try{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(clipboard==null)return;clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Redmi",text));Toast.makeText(this,"Буфер Redmi получен",Toast.LENGTH_SHORT).show();}catch(Exception error){CarLog.add(this,"Phone clipboard sync failed: "+error.getClass().getSimpleName());}}
  private void requestScrcpyClipboardPaste(){
   ScrcpySession session=scrcpySession;
