@@ -3,5 +3,8 @@
     <application>
         <receiver android:name="com.carterminal.common.UpdateResultReceiver"
             android:enabled="true" android:exported="false"/>
+        <provider android:name="com.carterminal.common.DiagnosticLogProvider"
+            android:authorities="${applicationId}.diagnostic-logs"
+            android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>
