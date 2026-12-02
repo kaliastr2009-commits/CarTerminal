@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
         start.setEnabled(store.isPaired()&&!updateApproved);
     }
     public void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b);CarLog.installCrashHandler(this);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         store=new PairingStore(this);
         LinearLayout l=new LinearLayout(this);
@@ -67,8 +67,10 @@ public class MainActivity extends Activity {
         wifi.setOnClickListener(v->{try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}});
         Button log=new Button(this);log.setText("Диагностический журнал");layout.addView(log);
         log.setOnClickListener(v->{TextView t=new TextView(this);t.setText(CarLog.read(this));ScrollView sc=new ScrollView(this);sc.addView(t);new AlertDialog.Builder(this).setTitle("События CarTerminal").setView(sc).setPositiveButton("Закрыть",null).show();});
+        Button exportLog=new Button(this);exportLog.setText("Экспорт диагностического журнала");layout.addView(exportLog);exportLog.setOnClickListener(v->shareDiagnosticLog());
         startCarMonitor(battery);
     }
+    private void shareDiagnosticLog(){try{android.net.Uri uri=DiagnosticLogProvider.getUri(this);Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");send.putExtra(Intent.EXTRA_SUBJECT,"CarTerminal diagnostics");send.putExtra(Intent.EXTRA_TEXT,"Ограниченный журнал CarTerminal; IP и отпечатки очищены.");send.putExtra(Intent.EXTRA_STREAM,uri);send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(send,"Отправить журнал"));}catch(Exception error){Toast.makeText(this,"Не удалось подготовить журнал: "+error.getMessage(),Toast.LENGTH_LONG).show();}}
     private void startCarMonitor(TextView battery){
         if(carMonitor!=null)carMonitor.close();
         CarSettings settings=new CarSettings(this);carParked=false;
