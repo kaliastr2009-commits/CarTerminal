@@ -1,4 +1,4 @@
-# CarTerminal — experimental phone-to-head-unit link
+# CarTerminal v0.4.7 — experimental phone-to-head-unit link
 
 CarTerminal uses the Redmi 9C NFC as the system unit and TEYES X1 as the screen, touch terminal, and audio output. Android 8+ client; Android 10+ Redmi required for a Scrcpy virtual display; Android 11+ required for system audio and Wireless Debugging. Current experimental release: **v0.4.7**. The project includes the pinned Scrcpy Android server v5.0.1 (Apache-2.0) and a native CarTerminal Android client; it does not bundle Scrcpy's desktop SDL client.
 
