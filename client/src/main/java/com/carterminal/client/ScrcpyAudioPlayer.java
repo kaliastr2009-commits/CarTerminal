@@ -18,15 +18,23 @@ final class ScrcpyAudioPlayer {
     static void play(DataInputStream input, BooleanSupplier active) throws Exception {
         int codecId = ScrcpyAudioProtocol.readCodecId(input);
         if (codecId == ScrcpyAudioProtocol.DISABLED) throw new IOException("Scrcpy сообщил: системный звук недоступен на этом Android");
-        if (codecId != ScrcpyAudioProtocol.AAC) throw new IOException("Ожидался AAC, получен кодек 0x" + Integer.toHexString(codecId));
+        if (codecId == ScrcpyAudioProtocol.RAW) {
+            playRaw(input, active);
+            return;
+        }
+        if (codecId != ScrcpyAudioProtocol.AAC && codecId != ScrcpyAudioProtocol.OPUS)
+            throw new IOException("Неподдерживаемый аудиокодек 0x" + Integer.toHexString(codecId));
 
+        String mime = codecId == ScrcpyAudioProtocol.OPUS
+                ? MediaFormat.MIMETYPE_AUDIO_OPUS : MediaFormat.MIMETYPE_AUDIO_AAC;
         MediaCodec decoder = null;
         AudioTrack track = null;
         try {
-            MediaFormat format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 48000, 2);
-            format.setInteger(MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+            MediaFormat format = MediaFormat.createAudioFormat(mime, 48000, 2);
+            if (codecId == ScrcpyAudioProtocol.AAC)
+                format.setInteger(MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC);
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 65536);
-            decoder = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+            decoder = MediaCodec.createDecoderByType(mime);
             decoder.configure(format, null, null, 0);
             decoder.start();
             while (active.getAsBoolean()) {
@@ -50,6 +58,43 @@ final class ScrcpyAudioPlayer {
             if (decoder != null) try { decoder.stop(); decoder.release(); } catch (Exception ignored) { }
             if (track != null) try { track.pause(); track.flush(); track.release(); } catch (Exception ignored) { }
         }
+    }
+
+    private static void playRaw(DataInputStream input, BooleanSupplier active) throws Exception {
+        AudioTrack track = null;
+        try {
+            while (active.getAsBoolean()) {
+                ScrcpyVideoProtocol.Item item = ScrcpyVideoProtocol.readItem(input);
+                if (item.session || item.config || item.data.length == 0) continue;
+                if (track == null) track = createRawTrack();
+                int offset = 0;
+                while (offset < item.data.length) {
+                    int written = track.write(item.data, offset, item.data.length - offset, AudioTrack.WRITE_BLOCKING);
+                    if (written <= 0) throw new IOException("TEYES PCM AudioTrack error: " + written);
+                    offset += written;
+                }
+            }
+        } finally {
+            if (track != null) try { track.pause(); track.flush(); track.release(); } catch (Exception ignored) { }
+        }
+    }
+
+    private static AudioTrack createRawTrack() throws IOException {
+        int rate = 48000;
+        int channels = 2;
+        int mask = AudioFormat.CHANNEL_OUT_STEREO;
+        int encoding = AudioFormat.ENCODING_PCM_16BIT;
+        int minimum = AudioTrack.getMinBufferSize(rate, mask, encoding);
+        if (minimum <= 0) throw new IOException("TEYES не поддерживает выход PCM 48 кГц");
+        AudioFormat output = new AudioFormat.Builder().setSampleRate(rate).setChannelMask(mask).setEncoding(encoding).build();
+        AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build();
+        AudioTrack track = new AudioTrack.Builder().setAudioAttributes(attributes).setAudioFormat(output)
+                .setBufferSizeInBytes(Math.max(minimum, rate * channels * 2 / 10))
+                .setTransferMode(AudioTrack.MODE_STREAM).build();
+        if (track.getState() != AudioTrack.STATE_INITIALIZED) { track.release(); throw new IOException("Не удалось открыть PCM аудиовыход TEYES"); }
+        track.play();
+        return track;
     }
 
     private static AudioTrack drain(MediaCodec decoder, AudioTrack track) throws IOException {
