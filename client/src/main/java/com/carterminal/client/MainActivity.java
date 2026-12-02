@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
  videoMode=false;immersive(false);video=null;root.removeAllViews();
  LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(16,12,16,12);
  ScrollView sc=new ScrollView(this);sc.addView(l);root.addView(sc);
- status=new TextView(this);status.setText(pairingClient.isPaired()?"Магнитола сопряжена":"Введите PIN с телефона");l.addView(status);
+ status=new TextView(this);status.setText(pairingClient.isPaired()?"Магнитола сопряжена":"Введите PIN с телефона");l.addView(status);TextView buildInfo=new TextView(this);buildInfo.setText("CarTerminal "+BuildConfig.VERSION_NAME+" · сборка "+BuildConfig.VERSION_CODE);l.addView(buildInfo);
  pin=new EditText(this);pin.setSingleLine();pin.setHint("Четыре цифры");
  pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
  pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});

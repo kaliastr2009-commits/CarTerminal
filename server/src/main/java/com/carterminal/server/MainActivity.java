@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
         l.setOrientation(1); l.setPadding(20,12,20,12);
         ScrollView sc=new ScrollView(this); sc.addView(l); setContentView(sc);
         status=new TextView(this); status.setTextSize(24); l.addView(status);
+        TextView buildInfo=new TextView(this); buildInfo.setText("CarTerminal "+BuildConfig.VERSION_NAME+" · сборка "+BuildConfig.VERSION_CODE); l.addView(buildInfo);
         Button pair=new Button(this); pair.setText("Сопряжение"); l.addView(pair);
         pair.setOnClickListener(v->startPairing());
         Button reset=new Button(this); reset.setText("Сбросить сопряжение"); l.addView(reset);

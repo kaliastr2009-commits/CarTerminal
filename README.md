@@ -19,7 +19,7 @@ The stock HOME app remains the default. The client attempts to start it on the v
 
 ## Installation and testing
 
-The v0.5.1 experimental signed APKs are in [GitHub Releases](https://github.com/kaliastr2009-commits/CarTerminal/releases/tag/v0.4.8). Install the server APK on Redmi and client APK on TEYES. Pair Wireless Debugging once from the TEYES client, approve the ADB key on the phone, then start the Scrcpy virtual display. Install and test only while parked.
+The v0.5.1 experimental signed APKs are in [GitHub Releases](https://github.com/kaliastr2009-commits/CarTerminal/releases/tag/v0.5.1). Install the server APK on Redmi and client APK on TEYES. Pair Wireless Debugging once from the TEYES client, approve the ADB key on the phone, then start the Scrcpy virtual display. Install and test only while parked.
 
 CI builds both APKs, verifies the pinned Scrcpy server/license assets, runs protocol tests, and signs the packages. These checks do not prove operation on Redmi/TEYES; no vehicle hardware check has been completed.
 
