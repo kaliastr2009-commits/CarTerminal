@@ -203,9 +203,8 @@ final class ScrcpySession implements Closeable {
         android.content.SharedPreferences profile = context.getSharedPreferences("wireless_adb", Context.MODE_PRIVATE);
         if (profile.getBoolean("paired", false)) {
             int port = profile.getInt("port", 0);
-            if (port < 1 || port > 65535) throw new IOException("Неверный порт беспроводной отладки");
             String cert = com.carterminal.common.AdbTlsIdentity.loadOrCreateCertificatePem(keyFile);
-            return com.carterminal.common.AdbWirelessTransport.connect(host, port, keyFile, cert, 20000);
+            return AdbMdnsResolver.connect(context, host, port, keyFile, cert, 20000);
         }
         return AdbTransport.connect(host, ADB_PORT, keyFile, 20000);
     }
