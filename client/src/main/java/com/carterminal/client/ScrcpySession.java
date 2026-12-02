@@ -161,11 +161,13 @@ final class ScrcpySession implements Closeable {
 
     private void startServer(String launcher) throws Exception {
         int edge = Math.max(width, height);
+        String audioCodec = context.getSharedPreferences("scrcpy", Context.MODE_PRIVATE).getString("audio_codec", "aac");
+        if (!"aac".equals(audioCodec) && !"opus".equals(audioCodec) && !"raw".equals(audioCodec)) audioCodec = "aac";
         String command = "CLASSPATH=" + REMOTE_JAR + " app_process / com.genymobile.scrcpy.Server " + VERSION
                 + " log_level=warn scid=" + scid + " tunnel_forward=true video=true audio=true control=true"
                 + " send_dummy_byte=true send_device_meta=false send_stream_meta=true send_frame_meta=true"
                 + " video_codec=h264 video_bit_rate=" + videoBitRate + " max_fps=" + maxFps + " max_size=" + (maxSize == 0 ? edge : maxSize)
-                + " audio_codec=aac audio_bit_rate=128000"
+                + " audio_codec=" + audioCodec + " audio_bit_rate=128000"
                 + " new_display=" + width + "x" + height + "/" + dpi
                 + " vd_system_decorations=true cleanup=true"
                 + (launcher == null ? "" : " start_app=" + launcher);
