@@ -2,7 +2,9 @@
 
 ## Current state
 
-CarTerminal v0.4.2 captures the phone's physical display with `MediaProjection`. The `VirtualDisplay` in `Capture` is only the projection's encoder sink (`VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR`); it does not create an independent Android display for launching apps. No virtual-display mode is shipped yet.
+The existing paired Wi-Fi video mode still mirrors the phone's physical display. A separate experimental Scrcpy path is now wired in the client: it uploads the pinned server through ADB, requests a virtual display at the TEYES resolution/DPI, decodes H.264 with Android `MediaCodec`, and maps live multi-pointer events to Scrcpy's control channel. The UI offers portrait and landscape profiles and attempts to start the phone's selected HOME package on the virtual display.
+
+This path is not a ready release yet. It has not passed CI after the integration changes and has not been tested on the Redmi or TEYES. It also needs Android 10+ on the phone for Scrcpy's independent-display feature, enabled ADB over TCP port 5555, and one-time host-key approval on the phone. Failure currently reports an error; fall back to the existing physical-display mode manually.
 
 ## Scrcpy path audited
 
@@ -10,20 +12,17 @@ Pinned upstream is scrcpy v5.0.1 (`a60891aea193d92e7e5c3942700eca63f9d19a5f`, Ap
 
 The TEYES Android client cannot use scrcpy's SDL/FFmpeg desktop client as-is. The intended adaptation is: use an ADB host/authorized shell channel to start the pinned server on Redmi; consume H.264 with CarTerminal's Android `MediaCodec` client; route input to the selected display with Scrcpy's display-aware injection. Keep the existing MediaProjection path as fallback.
 
-## Work sequence
+## Remaining work
 
-1. Add an ADB transport/bootstrap for TEYES with explicit first-time authorization; persist only the generated host key and device pairing material needed for reconnect.
-2. Package/build the pinned Scrcpy Android server reproducibly and preserve Apache-2.0 attribution and modified-file notices.
-3. Add a separate-display profile. Select dimensions and DPI from TEYES's actual display metrics; do not resize the phone's physical display.
-4. Launch the stock launcher on the virtual display when it supports secondary displays; provide a selectable app launch fallback. Keep physical display and stock camera path intact.
-5. Map touch coordinates into the virtual display and use the shell-side multi-pointer input implementation. Keep the current Accessibility gestures only for physical-display fallback.
-6. Add lifecycle cleanup, reconnect, diagnostics and fallback when ADB/server/display creation fails.
-7. Verify CI, signed APKs, then test on Redmi 9C NFC and TEYES X1 while parked. CI cannot validate OEM display policies, input, camera priority, or thermal behavior.
+1. Pass CI after the Scrcpy client wiring and produce signed APKs without publishing until build/tests succeed.
+2. Verify ADB reconnect, server process cleanup, pointer-up handling, and stream restart after surface recreation; add an automatic fallback from a failed Scrcpy start to the paired physical stream.
+3. Check how the stock launcher behaves on the secondary display; add an explicit app-selection fallback if HOME cannot run there.
+4. Test on Redmi 9C NFC and TEYES X1 while parked. CI cannot validate OEM display policies, input, camera priority, audio, or thermal behavior.
 
 ## Device-dependent requirement
 
-The first ADB authorization/pairing must be completed on the phone (or through a previously authorized USB/ADB host). This is a one-time physical approval. Whether Redmi's installed Android/MIUI exposes Wireless debugging and whether TEYES X1 can act as the ADB host are not yet confirmed. Until then, the current physical-display mode remains the only available mode.
+The first ADB authorization must be completed on the phone (or with a previously authorized host). The ADB key stays in the client app's private no-backup directory. Whether Redmi's installed Android/MIUI exposes ADB over Wi-Fi consistently across reboots is not yet confirmed. TEYES is the ADB host; no root or stock TEYES APK changes are intended.
 
 ## Implementation progress
 
-The branch contains ADB v1 framing, RSA host-key persistence/encoding/signing, direct TCP CNXN/AUTH, a one-shell-stream transport and a read-only ADB connection check in the client. CI now downloads the unmodified Scrcpy v5.0.1 Android server, verifies its pinned SHA-256, and packages it with the Apache-2.0 license in the client APK. Tests cover packet framing, key persistence/signing, and a mock ADB handshake. Still pending: a runtime launcher for the server, ADB stream management for Scrcpy video/control, wireless pairing/discovery, virtual-display lifecycle, and end-to-end device validation. The current APK does not yet activate independent virtual-display mode.
+The branch contains ADB v1 framing and RSA authorization, a pinned unmodified Scrcpy v5.0.1 server package with Apache-2.0 license, a video stream parser, and the initial client launch/decode/touch path. The current edit is not yet CI-verified. ADB pairing/discovery is not automated; TCP ADB must already be enabled. System audio is disabled in this first Scrcpy mode. Do not describe the feature as field-tested until physical-device checks are complete.
