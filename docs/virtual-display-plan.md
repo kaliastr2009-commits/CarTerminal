@@ -23,3 +23,7 @@ The TEYES Android client cannot use scrcpy's SDL/FFmpeg desktop client as-is. Th
 ## Device-dependent requirement
 
 The first ADB authorization/pairing must be completed on the phone (or through a previously authorized USB/ADB host). This is a one-time physical approval. Whether Redmi's installed Android/MIUI exposes Wireless debugging and whether TEYES X1 can act as the ADB host are not yet confirmed. Until then, the current physical-display mode remains the only available mode.
+
+## Implementation progress
+
+The branch now contains an isolated ADB v1 packet framing layer with strict payload-size, command-magic and checksum validation, plus a CI test. This is only transport groundwork: RSA key persistence/AUTH, ADB stream multiplexing, pairing/discovery, deployment of scrcpy-server, and the virtual-display session are still pending. No APK should be described as having independent virtual-display support until those pieces build and the end-to-end session works.
