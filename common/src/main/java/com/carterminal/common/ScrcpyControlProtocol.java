@@ -9,6 +9,9 @@ public final class ScrcpyControlProtocol {
     private static final int TYPE_KEYCODE = 0;
     private static final int TYPE_TOUCH = 2;
     private static final int TYPE_TEXT = 1;
+    private static final int TYPE_SET_CLIPBOARD = 9;
+    private static final int TYPE_SET_DISPLAY_POWER = 10;
+    private static final int MAX_CLIPBOARD_BYTES = 262144;
     public static final int ACTION_DOWN = 0;
     public static final int ACTION_UP = 1;
     public static final int ACTION_MOVE = 2;
@@ -30,6 +33,21 @@ public final class ScrcpyControlProtocol {
         if (utf8.length > 512) throw new IOException("Scrcpy text is too long");
         return ByteBuffer.allocate(5 + utf8.length).order(ByteOrder.BIG_ENDIAN)
                 .put((byte) TYPE_TEXT).putInt(utf8.length).put(utf8).array();
+    }
+
+    /** Sends the TEYES clipboard to the phone and optionally pastes it in the active app. */
+    public static byte[] setClipboard(long sequence, String value, boolean paste) throws IOException {
+        if (sequence == 0 || value == null) throw new IOException("Clipboard sequence and text are required");
+        byte[] utf8 = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (utf8.length > MAX_CLIPBOARD_BYTES) throw new IOException("Clipboard text is too large");
+        return ByteBuffer.allocate(14 + utf8.length).order(ByteOrder.BIG_ENDIAN)
+                .put((byte) TYPE_SET_CLIPBOARD).putLong(sequence).put((byte) (paste ? 1 : 0))
+                .putInt(utf8.length).put(utf8).array();
+    }
+
+    /** Requests Android to turn the main device display on or off while the Scrcpy session stays alive. */
+    public static byte[] setDisplayPower(boolean on) {
+        return new byte[]{(byte) TYPE_SET_DISPLAY_POWER, (byte) (on ? 1 : 0)};
     }
 
     public static byte[] touch(int action, long pointerId, int x, int y, int width, int height,
