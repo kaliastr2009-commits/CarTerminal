@@ -1,12 +1,12 @@
-# CarTerminal v0.4.8 — experimental phone-to-head-unit link
+# CarTerminal v0.4.9 — experimental phone-to-head-unit link
 
-CarTerminal uses the Redmi 9C NFC as the system unit and TEYES X1 as the screen, touch terminal, and audio output. Android 8+ client; Android 10+ Redmi required for a Scrcpy virtual display; Android 11+ required for system audio and Wireless Debugging. Current experimental release candidate: **v0.4.8**. The project includes the pinned Scrcpy Android server v5.0.1 (Apache-2.0) and a native CarTerminal Android client; it does not bundle Scrcpy's desktop SDL client.
+CarTerminal uses the Redmi 9C NFC as the system unit and TEYES X1 as the screen, touch terminal, and audio output. Android 8+ client; Android 10+ Redmi required for a Scrcpy virtual display; Android 11+ required for system audio and Wireless Debugging. Current experimental release candidate: **v0.4.9**. The project includes the pinned Scrcpy Android server v5.0.1 (Apache-2.0) and a native CarTerminal Android client; it does not bundle Scrcpy's desktop SDL client.
 
 ## Scrcpy path
 
 - ADB-over-Wi-Fi pairing via Android Wireless Debugging; both devices must join the same normal Wi-Fi LAN. Do not turn on the Redmi hotspot for this workflow. TEYES does not need its own ADB Wi-Fi setting.
 - Portrait/landscape virtual display with TEYES-derived size/DPI, H.264 video, configurable max size/FPS/bitrate, fit/crop, reconnect, diagnostics.
-- Multi-pointer touch, Android keys, text entry, TEYES clipboard paste to phone.
+- Multi-pointer touch, Android keys, text entry, TEYES clipboard paste to phone, optional phone-to-TEYES clipboard sync (off by default).
 - Separate system-audio stream with AAC (default), Opus, or raw PCM output and source-PTS scheduling.
 - Scrcpy display power controls are available; physical Redmi screen-off behavior with the virtual display is not confirmed.
 
@@ -18,7 +18,7 @@ The stock HOME app remains the default. The client attempts to start it on the v
 
 ## Installation and testing
 
-The v0.4.8 experimental signed APKs are in [GitHub Releases](https://github.com/kaliastr2009-commits/CarTerminal/releases/tag/v0.4.8). Install the server APK on Redmi and client APK on TEYES. Pair Wireless Debugging once from the TEYES client, approve the ADB key on the phone, then start the Scrcpy virtual display. Install and test only while parked.
+The v0.4.9 experimental signed APKs are in [GitHub Releases](https://github.com/kaliastr2009-commits/CarTerminal/releases/tag/v0.4.8). Install the server APK on Redmi and client APK on TEYES. Pair Wireless Debugging once from the TEYES client, approve the ADB key on the phone, then start the Scrcpy virtual display. Install and test only while parked.
 
 CI builds both APKs, verifies the pinned Scrcpy server/license assets, runs protocol tests, and signs the packages. These checks do not prove operation on Redmi/TEYES; no vehicle hardware check has been completed.
 

@@ -33,10 +33,13 @@ final class ScrcpySession implements Closeable {
             new ThreadPoolExecutor.AbortPolicy());
     private volatile boolean closed;
     private volatile String serverLog = "";
+    interface ClipboardListener { void onClipboard(String text); }
+    private volatile ClipboardListener clipboardListener;
     private AdbTransport processTransport, videoTransport, controlTransport;
     private AdbTransport audioTransport;
     private AdbTransport.AdbStream processStream, videoStream, audioStream, controlStream;
     private DataInputStream videoInput, audioInput;
+    private Thread controlReader;
 
     ScrcpySession(Context context, String host, int width, int height, int dpi) {
         this(context, host, width, height, dpi, 4000000, 30, 0);
@@ -80,8 +83,25 @@ final class ScrcpySession implements Closeable {
         StreamConnection control = openAbstract("localabstract:" + socketName);
         controlTransport = control.transport;
         controlStream = control.stream;
+        controlReader = new Thread(() -> {
+            DataInputStream input = new DataInputStream(new AdbStreamInputStream(controlStream));
+            try {
+                while (!closed) {
+                    ScrcpyDeviceMessage message = ScrcpyDeviceMessage.read(input);
+                    if (message.type == ScrcpyDeviceMessage.TYPE_CLIPBOARD) {
+                        ClipboardListener listener = clipboardListener;
+                        if (listener != null && message.text != null) listener.onClipboard(message.text);
+                    }
+                }
+            } catch (IOException error) {
+                if (!closed) { serverLog = "Scrcpy control reader: " + error.getClass().getSimpleName(); com.carterminal.common.CarLog.add(context, serverLog); }
+            }
+        }, "scrcpy-control-reader");
+        controlReader.setDaemon(true);
+        controlReader.start();
     }
 
+    void setClipboardListener(ClipboardListener listener) { clipboardListener = listener; }
     DataInputStream videoInput() { return videoInput; }
     DataInputStream audioInput() { return audioInput; }
     void verifyVideoCodec() throws IOException { com.carterminal.common.ScrcpyVideoProtocol.verifyCodec(videoInput); }
@@ -169,6 +189,7 @@ final class ScrcpySession implements Closeable {
                 + " video_codec=h264 video_bit_rate=" + videoBitRate + " max_fps=" + maxFps + " max_size=" + (maxSize == 0 ? edge : maxSize)
                 + " audio_codec=" + audioCodec + " audio_bit_rate=128000"
                 + " new_display=" + width + "x" + height + "/" + dpi
+                + " clipboard_autosync=" + context.getSharedPreferences("scrcpy", Context.MODE_PRIVATE).getBoolean("clipboard_sync", false)
                 + " vd_system_decorations=true cleanup=true"
                 + (launcher == null ? "" : " start_app=" + launcher);
         processTransport = connectAdb();
@@ -229,6 +250,7 @@ final class ScrcpySession implements Closeable {
 
     @Override public void close() {
         closed = true;
+        if (controlReader != null) controlReader.interrupt();
         controlWriter.shutdownNow();
         closeQuietly(controlStream); closeQuietly(audioStream); closeQuietly(videoStream); closeQuietly(processStream);
         closeQuietly(controlTransport); closeQuietly(audioTransport); closeQuietly(videoTransport); closeQuietly(processTransport);
