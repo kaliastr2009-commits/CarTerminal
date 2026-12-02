@@ -93,7 +93,7 @@ jobs:
             "$tools/apksigner" sign --ks "$RUNNER_TEMP/carterminal.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "dist/$role.apk" "$role/build/outputs/apk/debug/$role-debug.apk"
             "$tools/apksigner" verify --verbose "dist/$role.apk"
           done
-          python3 scripts/update_manifest.py dist 23 v0.5.2
+          python3 scripts/update_manifest.py dist 24 v0.5.3
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration'
         with:
@@ -101,7 +101,7 @@ jobs:
           path: dist/
           if-no-files-found: error
       - name: Publish verified release
-        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration') && (inputs.publish || (github.event_name == 'push' && github.event.head_commit.message == 'Publish CarTerminal v0.5.2'))
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/scrcpy-integration') && (inputs.publish || (github.event_name == 'push' && github.event.head_commit.message == 'Publish CarTerminal v0.5.3'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -111,5 +111,5 @@ jobs:
             echo "Release already exists; refusing to overwrite"
             exit 1
           fi
-          gh release create "$tag" dist/server.apk dist/client.apk dist/update.json --target "$GITHUB_SHA" --title "CarTerminal $tag" --notes "Experimental signed Android build v0.5.2. Fixes ADB stream read/write multiplexing to prevent Scrcpy control-channel stalls. Adds bounded MP4 recording of Scrcpy H.264 video plus AAC audio, with share-sheet export. Recording has not been validated on physical Redmi/TEYES hardware. Adds bounded rotating diagnostic logs, secret redaction, crash capture, user-triggered log export, and visible app version/build number in both apps. Includes selectable AAC/Opus/PCM audio, A/V timestamp scheduling, TEYES clipboard paste, and Scrcpy display power controls. Built and tested in CI; physical Redmi/TEYES validation is still required. Install and test only while parked." --draft
+          gh release create "$tag" dist/server.apk dist/client.apk dist/update.json --target "$GITHUB_SHA" --title "CarTerminal $tag" --notes "Experimental signed Android build v0.5.3. Fixes Android 11+ wireless ADB endpoint selection by storing the paired Redmi device GUID and using it to select the matching mDNS service; refreshes dynamic phone IP/port after network changes and surfaces the real TLS failure. Works on shared Wi-Fi and hotspot networks when Android Wireless Debugging remains enabled and the network permits device-to-device traffic. Some MIUI builds turn Wireless Debugging off while Redmi hotspot is active; CarTerminal cannot override that OS restriction, so use the TEYES hotspot or a shared router in that case. Other features from v0.5.2 are retained. The change is built and checked by CI; physical Redmi/TEYES verification is still required. Install and test only while parked." --draft
           gh release edit "$tag" --draft=false --latest

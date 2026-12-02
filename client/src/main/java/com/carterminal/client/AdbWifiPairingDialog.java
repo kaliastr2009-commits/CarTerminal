@@ -17,7 +17,7 @@ import java.nio.file.Path;
 
 /** Manual, local-network Android 11 wireless-debugging pairing flow. */
 final class AdbWifiPairingDialog {
-    interface Listener { void onPaired(String host, int connectPort); }
+    interface Listener { void onPaired(String host, int connectPort, String deviceGuid); }
 
     static void show(Activity activity, String knownHost, Listener listener) {
         LinearLayout form = new LinearLayout(activity);
@@ -25,8 +25,8 @@ final class AdbWifiPairingDialog {
         int pad = (int) (16 * activity.getResources().getDisplayMetrics().density);
         form.setPadding(pad, pad / 2, pad, pad);
         TextView instructions = new TextView(activity);
-        instructions.setText("Подключите Redmi и TEYES к одной обычной Wi‑Fi‑сети как клиенты. На телефоне точку доступа включать нельзя; интернет не нужен.\n\n"
-                + "На Redmi: Настройки → Расширенные настройки → Для разработчиков → Беспроводная отладка. Запомните IP и основной порт подключения, затем выберите «Сопряжение с помощью кода». Введите здесь IP, порт сопряжения и 6‑значный код.");
+        instructions.setText("ADB работает в двух схемах: Redmi подключён к точке доступа TEYES как клиент, либо оба устройства подключены к одному роутеру. Интернет не нужен. Точка доступа самого Redmi подойдёт, только если MIUI оставляет «Беспроводную отладку» включённой и разрешает связь с подключёнными устройствами.\n\n"
+                + "На Redmi откройте Настройки → Расширенные настройки → Для разработчиков → Беспроводная отладка → «Сопряжение с помощью кода». Введите IP телефона, порт сопряжения и 6‑значный код. Порт ADB случайный: CarTerminal сохранит его и будет обновлять IP/порт автоматически через mDNS. Если MIUI выключает ADB при включении точки доступа Redmi, используйте точку доступа TEYES или роутер.");
         form.addView(instructions);
         EditText host = field(activity, "IP телефона (например, 192.168.1.25)", InputType.TYPE_CLASS_TEXT);
         if (knownHost != null) host.setText(knownHost);
@@ -55,20 +55,23 @@ final class AdbWifiPairingDialog {
             status.setText("Выполняю защищённое сопряжение в локальной сети…");
             new Thread(() -> {
                 String error = null;
+                String deviceGuid = null;
                 try {
                     Path keyPath = activity.getNoBackupFilesDir().toPath().resolve("adbkey");
                     AdbAuthKey identity = AdbAuthKey.loadOrCreate(keyPath);
                     String cert = AdbTlsIdentity.loadOrCreateCertificatePem(keyPath);
                     AdbPairClient.Result result = AdbPairClient.pair(address, pp, pin, identity, cert);
                     if (!result.ok) error = result.message;
+                    else deviceGuid = result.deviceGuid;
                 } catch (Exception e) {
                     error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 }
                 final String failure = error;
+                final String pairedGuid = deviceGuid;
                 activity.runOnUiThread(() -> {
                     if (activity.isFinishing() || activity.isDestroyed()) return;
                     if (failure == null) {
-                        listener.onPaired(address, cp);
+                        listener.onPaired(address, cp, pairedGuid);
                         dialog.dismiss();
                         new AlertDialog.Builder(activity).setTitle("ADB сопряжён")
                                 .setMessage("Телефон и TEYES должны оставаться в одной Wi‑Fi‑сети. Нажмите «Проверить ADB-соединение»; если порт или IP позже изменится, выполните сопряжение снова.")

@@ -55,7 +55,9 @@ public class AdbPairClient {
     public static class Result {
         public final boolean ok;
         public final String message;
-        Result(boolean ok, String message) { this.ok = ok; this.message = message; }
+        public final String deviceGuid;
+        Result(boolean ok, String message) { this(ok, message, null); }
+        Result(boolean ok, String message, String deviceGuid) { this.ok = ok; this.message = message; this.deviceGuid = deviceGuid; }
     }
 
     /** Runs Android 11+ wireless-debugging PAKE pairing. Call from a worker thread. */
@@ -163,9 +165,12 @@ public class AdbPairClient {
             if (theirInfo == null || theirInfo.length == 0 || theirInfo[0] != TYPE_ADB_DEVICE_GUID) {
                 return new Result(false, "配对失败：设备返回异常响应");
             }
-            // 设备已把内置公钥加入白名单；清除旧的端口缓存并记录已配对
-
-            return new Result(true, "配对成功！现在可以直接控制手机");
+            // PeerInfo's device GUID identifies the phone's ADB TLS-connect service.
+            int guidEnd = 1;
+            while (guidEnd < theirInfo.length && theirInfo[guidEnd] != 0) guidEnd++;
+            String deviceGuid = new String(theirInfo, 1, guidEnd - 1, StandardCharsets.UTF_8).trim();
+            if (deviceGuid.isEmpty()) return new Result(false, "Сопряжение прошло, но Redmi не вернул идентификатор ADB. Повторите сопряжение.");
+            return new Result(true, "配对成功！现在可以直接控制手机", deviceGuid);
         } catch (Throwable t) {
             // Do not log sensitive pairing material.
             return new Result(false, "配对失败：" + shortMsg(t));

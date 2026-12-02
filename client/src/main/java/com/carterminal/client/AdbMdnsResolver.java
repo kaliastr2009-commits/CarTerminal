@@ -21,7 +21,7 @@ final class AdbMdnsResolver {
     private static final String TLS_CONNECT_TYPE = "_adb-tls-connect._tcp.";
     private AdbMdnsResolver() {}
 
-    static AdbTransport connect(Context context, String knownHost, int knownPort,
+    static AdbTransport connect(Context context, String knownHost, int knownPort, String pairedGuid,
                                 Path keyFile, String certPem, int timeoutMs) throws Exception {
         Exception lastFailure = null;
         if (knownHost != null && knownPort > 0) {
@@ -42,22 +42,34 @@ final class AdbMdnsResolver {
 
         Set<String> attempted = new HashSet<>();
         if (knownHost != null && knownPort > 0) attempted.add(knownHost + ":" + knownPort);
+        int matchingEndpoints = 0;
         for (Endpoint endpoint : endpoints) {
+            // Pairing returns the ADB device GUID; use it to select this phone on shared Wi-Fi.
+            if (pairedGuid != null && !pairedGuid.trim().isEmpty() && !pairedGuid.equals(endpoint.serviceName)) continue;
+            matchingEndpoints++;
             String address = endpoint.host.getHostAddress();
             String key = address + ":" + endpoint.port;
             if (!attempted.add(key)) continue;
             try {
                 AdbTransport transport = AdbWirelessTransport.connect(address, endpoint.port, keyFile, certPem, timeoutMs);
                 context.getSharedPreferences("wireless_adb", Context.MODE_PRIVATE).edit()
-                        .putString("host", address).putInt("port", endpoint.port).putBoolean("paired", true).apply();
+                        .putString("host", address).putInt("port", endpoint.port)
+                        .putString("device_guid", endpoint.serviceName).putBoolean("paired", true).apply();
                 return transport;
             } catch (Exception e) {
                 lastFailure = e;
             }
         }
-        IOException failure = new IOException(endpoints.isEmpty()
-                ? "Не найден Redmi в Wi‑Fi-сети. Проверьте, что включена «Беспроводная отладка» и устройства в одной сети."
-                : "Не удалось подключиться к найденным ADB-устройствам. Проверьте сопряжение на Redmi.");
+        IOException failure;
+        if (endpoints.isEmpty()) {
+            failure = new IOException("mDNS не обнаружил ADB. Проверьте «Беспроводную отладку», одну Wi‑Fi-сеть и изоляцию клиентов на роутере.");
+        } else if (pairedGuid != null && !pairedGuid.trim().isEmpty() && matchingEndpoints == 0) {
+            failure = new IOException("В Wi-Fi найдены ADB-устройства, но среди них нет сопряжённого Redmi. Повторите ADB-сопряжение.");
+        } else {
+            String cause = lastFailure == null ? "неизвестная ошибка" :
+                    (lastFailure.getMessage() == null ? lastFailure.getClass().getSimpleName() : lastFailure.getMessage());
+            failure = new IOException("ADB TLS не подключился к " + matchingEndpoints + " сопряжённому адресу. Последняя ошибка: " + cause);
+        }
         if (lastFailure != null) failure.initCause(lastFailure);
         throw failure;
     }
@@ -99,7 +111,7 @@ final class AdbMdnsResolver {
                         InetAddress host = resolved.getHost();
                         int port = resolved.getPort();
                         if (host != null && port > 0 && port <= 65535) {
-                            synchronized (endpoints) { endpoints.add(new Endpoint(host, port)); }
+                            synchronized (endpoints) { endpoints.add(new Endpoint(host, port, resolved.getServiceName())); }
                         }
                         finish();
                     }
@@ -132,6 +144,7 @@ final class AdbMdnsResolver {
     private static final class Endpoint {
         final InetAddress host;
         final int port;
-        Endpoint(InetAddress host, int port) { this.host = host; this.port = port; }
+        final String serviceName;
+        Endpoint(InetAddress host, int port, String serviceName) { this.host = host; this.port = port; this.serviceName = serviceName; }
     }
 }
