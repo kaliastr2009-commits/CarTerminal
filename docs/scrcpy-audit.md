@@ -1,24 +1,31 @@
-# Scrcpy integration audit for CarTerminal 0.4.0
+# Scrcpy integration audit for CarTerminal v0.4.7
 
-Audited upstream **scrcpy v5.0.1**, commit `a60891aea193d92e7e5c3942700eca63f9d19a5f` ([source](https://github.com/Genymobile/scrcpy/tree/v5.0.1)). License: Apache-2.0 ([LICENSE](https://github.com/Genymobile/scrcpy/blob/v5.0.1/LICENSE)); upstream has no separate NOTICE file. No upstream source has been copied into CarTerminal yet, so the current changes do not create a derivative of scrcpy. If source is vendored later, preserve the license, attribution, and modified-file notices.
+Audited upstream **scrcpy v5.0.1**, commit `a60891aea193d92e7e5c3942700eca63f9d19a5f` ([source](https://github.com/Genymobile/scrcpy/tree/v5.0.1)). License: Apache-2.0 ([LICENSE](https://github.com/Genymobile/scrcpy/blob/v5.0.1/LICENSE)). CarTerminal packages the pinned upstream Android server JAR and includes its license and notice assets; the TEYES-facing Android client is CarTerminal code because upstream's desktop client uses SDL/FFmpeg and is not an Android APK.
 
-## Relevant upstream design
+## Implemented in CarTerminal
 
-- Android server captures a display surface and encodes with `MediaCodec`; a rotation or display-configuration change restarts the capture session.
-- Video, audio, and control use separate channels. Video is unbuffered by default to reduce latency; audio buffering is independently configurable.
-- Input injection uses Android hidden `InputManager` APIs, which require the server to run with ADB shell privileges. A normal app cannot call these APIs.
-- The desktop client uses SDL and FFmpeg; it is not an Android client APK that can be dropped onto TEYES.
-- Scrcpy virtual displays can choose resolution and DPI and launch apps there, but creating and controlling those displays depends on its privileged server. It is not available to an ordinary `MediaProjection` app.
-- System audio capture requires Android 11 or newer. The project target is Redmi 9C NFC; exact installed Android/MIUI version still needs device confirmation.
+- Starts the Scrcpy Android server as the explicitly ADB-authorized shell user and requests a separate virtual display with the selected portrait/landscape dimensions and DPI. The stock HOME app is launched on that display when Android accepts it; CarHome remains optional.
+- Receives H.264 video on a dedicated stream and decodes it through Android `MediaCodec`; exposes maximum frame size, FPS, and bitrate. Fit mode preserves proportions; fill mode crops edges.
+- Sends Scrcpy touch, key, and text control messages. The touch surface tracks multiple pointers and maps them from the displayed video rectangle to the virtual display size.
+- Receives system audio on a separate stream. The client offers AAC (default), Opus, and raw PCM output and plays decoded audio through `AudioTrack`.
+- Maps source presentation timestamps to the TEYES monotonic clock and schedules decoded frames/audio against that timeline to reduce drift.
+- Can send TEYES clipboard text to the Redmi and request paste; exposes Scrcpy display power on/off controls.
+- Uses Android 11 Wireless Debugging pairing, ADB TLS authorization, mDNS endpoint rediscovery after address/port changes, reconnect retries, and a connection diagnostics screen. Both devices must be on the same regular Wi-Fi LAN. Redmi hotspot mode is not needed.
 
-## CarTerminal implementation and limits
+CI has built both APKs, verified the packaged pinned server and Apache license assets, and passed protocol tests. This confirms compilation and tested protocol encoders only; it does not confirm behavior on either physical device.
 
-The paired app-based mode remains the fallback: Android `MediaProjection` + hardware H.264 `MediaCodec` on the phone, hardware `MediaCodec` decode on TEYES, and the existing authenticated connection. The Scrcpy path uploads the pinned server, requests a secondary display, parses H.264, forwards live touch/key/text messages, and exposes resolution cap, FPS, and bitrate settings. The initial video/input version passed CI. The current tranche adds an AAC decoder and AudioTrack output over Scrcpy's separate audio channel; it requires Android 11+ on Redmi and TEYES AAC decoder support. Audio/UI changes are pending CI; no device run has occurred. The development branch is adding Android 11 Wireless Debugging pairing (separate pairing and connect ports); TEYES does not need its own ADB Wi‑Fi developer toggle. Both devices must join the same normal Wi‑Fi LAN.
+## Still missing or requires device/platform work
 
-The stock launcher remains the Android default. CarHome remains available as an optional HOME app and is not selected automatically. This permits the stock launcher to follow its own portrait/landscape behavior.
+- **Physical phone screen off:** the Scrcpy display-power command is present, but its effect with a virtual display must be confirmed on Redmi. Do not treat this as verified screen-off operation.
+- **Clipboard synchronization from phone to TEYES:** currently only manual TEYES-to-Redmi paste is supported.
+- **Recording:** no video/audio recording or file management UI yet.
+- **ADB over USB/OTG:** current client is an ADB-over-Wi-Fi host; TEYES USB-host/OTG ADB discovery and transport are not implemented.
+- **Microphone return:** TEYES microphone audio is not sent to Redmi. Scrcpy does not provide this route; Android app-level microphone injection is not available as a normal unprivileged feature.
+- **Camera forwarding:** Scrcpy camera capture requires newer Android support than the Redmi's Android 11 generation. CarTerminal keeps TEYES reverse/360 camera functions untouched and does not intercept their display.
+- **Steering wheel buttons and MCU/CAN/ACC/DSP integration:** no documented TEYES API or tested event/audio-routing interface has been established. Stock APKs/firmware remain untouched.
+- **Automatic reconnect on ignition, sleep/wake, thermal/battery safeguards, coordinated client/server package updates and rollback:** not fully implemented or hardware-validated. The current ADB reconnect loop does not replace a tested vehicle power lifecycle.
+- **Launcher compatibility:** launching the original HOME app on a secondary display depends on MIUI/launcher behavior and must be checked on the actual Redmi. Some apps may force the physical display or refuse secondary display launch.
 
-The paired fallback cannot force the stock launcher into a new resolution/DPI. The Scrcpy virtual display requires Android 10+ on Redmi; system audio capture requires Android 11+. Android 8.1 on TEYES is acceptable as a video decoder client, but H.264/AAC decoder support and performance must be checked there. Launcher compatibility with secondary displays is device-dependent. Camera priority, ACC, steering buttons, microphone return, and automatic ADB pairing remain unimplemented or unverified.
+## Hardware checks required
 
-## Device checks still required
-
-On a parked vehicle, verify portrait and landscape rotation on Redmi 9C NFC, launcher reflow, touch alignment, TEYES fit/crop modes, hardware H.264 decoding, reconnection after rotation and Wi-Fi loss, screen-off behavior, heat, and power use. These are hardware checks; a successful APK build does not prove them.
+With the vehicle parked, test Android 11 Wireless Debugging pairing and reconnection, Redmi/TEYES shared Wi-Fi, portrait and landscape, launcher layout, resolution/DPI and touch alignment, hardware H.264 decode, AAC/Opus/PCM compatibility, A/V sync, display power, loss/recovery, heat, battery charging, and stock camera/audio/MCU behavior. No APK compilation result substitutes for these checks. Do not change TEYES firmware or штатные APKs.
