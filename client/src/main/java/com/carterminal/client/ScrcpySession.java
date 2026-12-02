@@ -205,7 +205,7 @@ final class ScrcpySession implements Closeable {
             int port = profile.getInt("port", 0);
             if (port < 1 || port > 65535) throw new IOException("Неверный порт беспроводной отладки");
             String cert = com.carterminal.common.AdbTlsIdentity.loadOrCreateCertificatePem(keyFile);
-            return AdbTransport.connectWirelessTls(host, port, keyFile, cert, 20000);
+            return com.carterminal.common.AdbWirelessTransport.connect(host, port, keyFile, cert, 20000);
         }
         return AdbTransport.connect(host, ADB_PORT, keyFile, 20000);
     }

@@ -32,6 +32,15 @@ public final class AdbTransport implements Closeable {
         this.output = new DataOutputStream(socket.getOutputStream());
     }
 
+    static AdbTransport fromAuthenticatedSocket(Socket socket, int negotiatedMaxData) throws IOException {
+        if (socket == null || negotiatedMaxData < 4096 || negotiatedMaxData > AdbProtocol.MAX_PAYLOAD) {
+            throw new IllegalArgumentException("ADB negotiated transport parameters");
+        }
+        AdbTransport transport = new AdbTransport(socket);
+        transport.maxData = negotiatedMaxData;
+        return transport;
+    }
+
     public static AdbTransport connect(String host, int port, Path keyFile, int timeoutMs) throws Exception {
         if (host == null || host.trim().isEmpty() || port < 1 || port > 65535) throw new IllegalArgumentException("ADB endpoint");
         Socket socket = new Socket();
@@ -44,67 +53,6 @@ public final class AdbTransport implements Closeable {
             return transport;
         } catch (Exception e) {
             transport.close();
-            throw e;
-        }
-    }
-
-    /** Connects to an Android 11+ wireless-debugging TLS endpoint after PAKE pairing. */
-    public static AdbTransport connectWirelessTls(String host, int port, Path keyFile, String certPem, int timeoutMs) throws Exception {
-        if (host == null || host.trim().isEmpty() || port < 1 || port > 65535 || certPem == null || certPem.isEmpty()) {
-            throw new IllegalArgumentException("ADB TLS endpoint/identity");
-        }
-        Socket raw = new Socket();
-        try {
-            int timeout = Math.max(1000, timeoutMs);
-            raw.connect(new InetSocketAddress(host, port), timeout);
-            raw.setSoTimeout(timeout);
-            raw.setTcpNoDelay(true);
-            DataInputStream plainIn = new DataInputStream(raw.getInputStream());
-            DataOutputStream plainOut = new DataOutputStream(raw.getOutputStream());
-            byte[] features = "host::features=shell_v2,cmd,stat_v2,ls_v2,fixed_push_mkdir,apex,abb,abb_exec,sendrecv_v2\0"
-                    .getBytes(StandardCharsets.UTF_8);
-            AdbProtocol.write(plainOut, packet(AdbProtocol.CNXN, 0x01000001, 1024 * 1024, features));
-            AdbProtocol.Packet response = AdbProtocol.read(plainIn);
-            if (response.command != AdbProtocol.STLS) {
-                throw new IOException("Wireless ADB expected STLS, received " + AdbProtocol.commandName(response.command));
-            }
-            AdbProtocol.write(plainOut, packet(AdbProtocol.STLS, response.arg0, 0, new byte[0]));
-
-            AdbAuthKey identity = AdbAuthKey.loadOrCreate(keyFile);
-            java.security.cert.X509Certificate cert = AdbTlsIdentity.parse(certPem);
-            cert.checkValidity();
-            cert.verify(identity.publicKey());
-            if (!cert.getPublicKey().equals(identity.publicKey())) throw new IOException("ADB TLS certificate/key mismatch");
-            javax.net.ssl.KeyManager[] keyManagers = new javax.net.ssl.KeyManager[]{new javax.net.ssl.X509KeyManager() {
-                private final java.security.cert.X509Certificate[] chain = new java.security.cert.X509Certificate[]{cert};
-                public String chooseClientAlias(String[] keyType, java.security.Principal[] issuers, Socket socket) { return "adb"; }
-                public String chooseServerAlias(String keyType, java.security.Principal[] issuers, Socket socket) { return null; }
-                public java.security.cert.X509Certificate[] getCertificateChain(String alias) { return "adb".equals(alias) ? chain : null; }
-                public java.security.PrivateKey getPrivateKey(String alias) { return "adb".equals(alias) ? identity.privateKey() : null; }
-                public String[] getClientAliases(String keyType, java.security.Principal[] issuers) { return new String[]{"adb"}; }
-                public String[] getServerAliases(String keyType, java.security.Principal[] issuers) { return null; }
-            }};
-            javax.net.ssl.TrustManager[] trustManagers = new javax.net.ssl.TrustManager[]{new javax.net.ssl.X509TrustManager() {
-                public void checkClientTrusted(java.security.cert.X509Certificate[] chain, String authType) {}
-                public void checkServerTrusted(java.security.cert.X509Certificate[] chain, String authType) {}
-                public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[0]; }
-            }};
-            javax.net.ssl.SSLContext context = javax.net.ssl.SSLContext.getInstance("TLS", org.conscrypt.Conscrypt.newProvider());
-            context.init(keyManagers, trustManagers, new java.security.SecureRandom());
-            javax.net.ssl.SSLSocket tls = (javax.net.ssl.SSLSocket) context.getSocketFactory().createSocket(raw, host, port, true);
-            tls.setUseClientMode(true);
-            tls.setEnabledProtocols(new String[]{"TLSv1.3"});
-            tls.setSoTimeout(timeout);
-            tls.startHandshake();
-            AdbProtocol.Packet connected = AdbProtocol.read(new DataInputStream(tls.getInputStream()));
-            if (connected.command != AdbProtocol.CNXN) {
-                throw new IOException("Wireless ADB TLS did not establish CNXN");
-            }
-            AdbTransport transport = new AdbTransport(tls);
-            transport.maxData = Math.min(AdbProtocol.MAX_PAYLOAD, Math.max(4096, connected.arg1));
-            return transport;
-        } catch (Exception e) {
-            try { raw.close(); } catch (IOException ignored) { }
             throw e;
         }
     }
