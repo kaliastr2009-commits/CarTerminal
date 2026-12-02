@@ -1,6 +1,6 @@
 # CarTerminal — experimental Android phone-to-head-unit link
 
-Два приложения: server (Redmi), client (TEYES). Android 8+; JDK 17, Android SDK 35, Gradle 8.9, AGP 8.7.3. Сборка GitHub Actions или gradle :server:assembleDebug :client:assembleDebug. APK ожидаются в server/build/outputs/apk/debug и client/build/outputs/apk/debug. Wrapper не включен. Текущий экспериментальный релиз — v0.4.2; аудит Scrcpy и технические ограничения описаны в [docs/scrcpy-audit.md](docs/scrcpy-audit.md).
+Два приложения: server (Redmi), client (TEYES). Android 8+; JDK 17, Android SDK 35, Gradle 8.9, AGP 8.7.3. Сборка GitHub Actions или gradle :server:assembleDebug :client:assembleDebug. APK ожидаются в server/build/outputs/apk/debug и client/build/outputs/apk/debug. Wrapper не включен. Текущий экспериментальный релиз — v0.4.3; аудит Scrcpy и технические ограничения описаны в [docs/scrcpy-audit.md](docs/scrcpy-audit.md).
 
 ## Проверка только на стоящем автомобиле
 1. Установить APK на соответствующие устройства. На Redmi включить точку доступа Wi-Fi, подключить TEYES. Узнать IP телефона (шлюз сети на TEYES).
