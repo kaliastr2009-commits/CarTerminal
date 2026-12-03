@@ -15,9 +15,10 @@ public final class TerminalUpdateWorker implements AutoCloseable {
         PairingStore store=new PairingStore(context);
         if(!store.isPaired())return;
         try{
-            String host=Discovery.findPhone(context);
-            if(host==null)return;
             String pin=store.getFingerprint();
+            String host=UpdateDiscovery.findPhone(context,pin);
+            if(host==null)host=Discovery.findPhone(context);
+            if(host==null)return;
             try{endpoint.reportVersion(host,pin);}catch(Exception ignored){}
             if(Thread.currentThread().isInterrupted()||executor.isShutdown())return;
             try{endpoint.receiveUpdate(host,pin);}catch(Exception ignored){}

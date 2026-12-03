@@ -12,6 +12,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private Button start;
     private UpdateScheduler updateScheduler;
+    private UpdateDiscovery.Publisher updateDiscoveryPublisher;
     private UpdateCoordinator updateCoordinator;
     private TextView updateStatus;
     private ProgressBar updateProgress;
@@ -19,6 +20,12 @@ public class MainActivity extends Activity {
     private void refresh() {
         status.setText(store.isPaired()?"Магнитола сопряжена":"Магнитола не сопряжена");
         start.setEnabled(store.isPaired()&&!updateApproved);
+        if (store.isPaired()) {
+            if (updateDiscoveryPublisher == null) updateDiscoveryPublisher = new UpdateDiscovery.Publisher(this);
+            updateDiscoveryPublisher.start(store.getFingerprint());
+        } else if (updateDiscoveryPublisher != null) {
+            updateDiscoveryPublisher.close(); updateDiscoveryPublisher = null;
+        }
     }
     public void onCreate(Bundle b) {
         super.onCreate(b);CarLog.installCrashHandler(this);
@@ -153,5 +160,6 @@ public class MainActivity extends Activity {
             startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",store.getFingerprint()));}
     }
 protected void onResume(){super.onResume();new Thread(()->{String message=UpdateStatus.describe(this,"server.apk");runOnUiThread(()->{if(!isDestroyed()&&updateStatus!=null&&!updateApproved&&(updateScheduler==null||!updateScheduler.isRunning()))updateStatus.setText(message);});}).start();}
-        protected void onDestroy(){if(carMonitor!=null)carMonitor.close();if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
+        protected void onDestroy(){
+        if(updateDiscoveryPublisher!=null){updateDiscoveryPublisher.close();updateDiscoveryPublisher=null;}if(carMonitor!=null)carMonitor.close();if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
 }
