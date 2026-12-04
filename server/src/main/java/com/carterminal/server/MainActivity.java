@@ -12,6 +12,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private Button start;
     private UpdateScheduler updateScheduler;
+    private UpdateDiscovery.Publisher updateDiscoveryPublisher;
     private UpdateCoordinator updateCoordinator;
     private TextView updateStatus;
     private ProgressBar updateProgress;
@@ -19,15 +20,22 @@ public class MainActivity extends Activity {
     private void refresh() {
         status.setText(store.isPaired()?"Магнитола сопряжена":"Магнитола не сопряжена");
         start.setEnabled(store.isPaired()&&!updateApproved);
+        if (store.isPaired()) {
+            if (updateDiscoveryPublisher == null) updateDiscoveryPublisher = new UpdateDiscovery.Publisher(this);
+            updateDiscoveryPublisher.start(store.getFingerprint());
+        } else if (updateDiscoveryPublisher != null) {
+            updateDiscoveryPublisher.close(); updateDiscoveryPublisher = null;
+        }
     }
     public void onCreate(Bundle b) {
-        super.onCreate(b);
+        super.onCreate(b);CarLog.installCrashHandler(this);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         store=new PairingStore(this);
         LinearLayout l=new LinearLayout(this);
         l.setOrientation(1); l.setPadding(20,12,20,12);
         ScrollView sc=new ScrollView(this); sc.addView(l); setContentView(sc);
         status=new TextView(this); status.setTextSize(24); l.addView(status);
+        TextView buildInfo=new TextView(this); buildInfo.setText("CarTerminal "+BuildConfig.VERSION_NAME+" · сборка "+BuildConfig.VERSION_CODE); l.addView(buildInfo);
         Button pair=new Button(this); pair.setText("Сопряжение"); l.addView(pair);
         pair.setOnClickListener(v->startPairing());
         Button reset=new Button(this); reset.setText("Сбросить сопряжение"); l.addView(reset);
@@ -40,13 +48,7 @@ public class MainActivity extends Activity {
         stop.setOnClickListener(v->stopService(new Intent(this,Capture.class)));
         Button resume=new Button(this);resume.setText("Восстановить трансляцию");l.addView(resume);
         resume.setOnClickListener(v->{if(store.isPaired()&&!updateApproved&&pairing==null)startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),1);});
-        Button landscape=new Button(this);landscape.setText("Горизонтальный режим телефона");l.addView(landscape);
-        landscape.setOnClickListener(v->{
-            if(!Settings.canDrawOverlays(this)){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:"+getPackageName())));Toast.makeText(this,"Разрешите показ поверх приложений и повторите нажатие",Toast.LENGTH_LONG).show();return;}
-            startForegroundService(new Intent(this,RotationService.class));
-        });
-        Button restore=new Button(this);restore.setText("Восстановить ориентацию телефона");l.addView(restore);
-        restore.setOnClickListener(v->{stopService(new Intent(this,RotationService.class));setPhoneRotation(false);});
+        TextView orientation=new TextView(this);orientation.setText("Ориентация телефона управляется Android. Включите автоповорот, чтобы штатный рабочий стол и приложения поворачивались вместе с экраном.");l.addView(orientation);
         Button quality=new Button(this);quality.setText("Качество трансляции");l.addView(quality);
         quality.setOnClickListener(v->{VideoSettings settings=new VideoSettings(this);new AlertDialog.Builder(this).setTitle("Качество изображения").setSingleChoiceItems(VideoSettings.LABELS,settings.preset(),(dialog,which)->{settings.save(which);dialog.dismiss();Toast.makeText(this,"Применится при следующем подключении",Toast.LENGTH_LONG).show();}).setNegativeButton("Отмена",null).show();});
         Button batteryPolicy=new Button(this);batteryPolicy.setText("Защита от энергосбережения");l.addView(batteryPolicy);
@@ -59,25 +61,6 @@ public class MainActivity extends Activity {
         initCarMode(l);
         initUpdates(l);
         refresh();
-    }
-    private void setPhoneRotation(boolean landscape){
-        if(!Settings.System.canWrite(this)){
-            startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));
-            Toast.makeText(this,"Разрешите изменение системных настроек и повторите нажатие",Toast.LENGTH_LONG).show();return;
-        }
-        android.content.SharedPreferences prefs=getSharedPreferences("rotation_backup",MODE_PRIVATE);
-        try{
-            if(landscape){
-                if(!prefs.getBoolean("saved",false)){
-                    if(!prefs.edit().putInt("auto",Settings.System.getInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,1)).putInt("rotation",Settings.System.getInt(getContentResolver(),Settings.System.USER_ROTATION,0)).putBoolean("saved",true).commit())throw new IllegalStateException("Не удалось сохранить настройки");
-                }
-                if(!Settings.System.putInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,0)||!Settings.System.putInt(getContentResolver(),Settings.System.USER_ROTATION,1))throw new IllegalStateException("Система отклонила поворот");
-            }else if(prefs.getBoolean("saved",false)){
-                if(!Settings.System.putInt(getContentResolver(),Settings.System.USER_ROTATION,prefs.getInt("rotation",0))||!Settings.System.putInt(getContentResolver(),Settings.System.ACCELEROMETER_ROTATION,prefs.getInt("auto",1)))throw new IllegalStateException("Система отклонила восстановление");
-                prefs.edit().clear().apply();
-            }
-            Toast.makeText(this,landscape?"Горизонтальный режим задан":"Настройки ориентации восстановлены",Toast.LENGTH_SHORT).show();
-        }catch(Exception e){Toast.makeText(this,"Ошибка ориентации: "+e.getMessage(),Toast.LENGTH_LONG).show();}
     }
     private PowerMonitor carMonitor;
     private volatile boolean carParked;
@@ -92,8 +75,10 @@ public class MainActivity extends Activity {
         wifi.setOnClickListener(v->{try{startActivity(new Intent("android.settings.TETHER_SETTINGS"));}catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));}});
         Button log=new Button(this);log.setText("Диагностический журнал");layout.addView(log);
         log.setOnClickListener(v->{TextView t=new TextView(this);t.setText(CarLog.read(this));ScrollView sc=new ScrollView(this);sc.addView(t);new AlertDialog.Builder(this).setTitle("События CarTerminal").setView(sc).setPositiveButton("Закрыть",null).show();});
+        Button exportLog=new Button(this);exportLog.setText("Экспорт диагностического журнала");layout.addView(exportLog);exportLog.setOnClickListener(v->shareDiagnosticLog());
         startCarMonitor(battery);
     }
+    private void shareDiagnosticLog(){try{android.net.Uri uri=DiagnosticLogProvider.getUri(this);Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");send.putExtra(Intent.EXTRA_SUBJECT,"CarTerminal diagnostics");send.putExtra(Intent.EXTRA_TEXT,"Ограниченный журнал CarTerminal; IP и отпечатки очищены.");send.putExtra(Intent.EXTRA_STREAM,uri);send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(send,"Отправить журнал"));}catch(Exception error){Toast.makeText(this,"Не удалось подготовить журнал: "+error.getMessage(),Toast.LENGTH_LONG).show();}}
     private void startCarMonitor(TextView battery){
         if(carMonitor!=null)carMonitor.close();
         CarSettings settings=new CarSettings(this);carParked=false;
@@ -175,5 +160,6 @@ public class MainActivity extends Activity {
             startForegroundService(new Intent(this,Capture.class).putExtra("result",d).putExtra("pin",store.getFingerprint()));}
     }
 protected void onResume(){super.onResume();new Thread(()->{String message=UpdateStatus.describe(this,"server.apk");runOnUiThread(()->{if(!isDestroyed()&&updateStatus!=null&&!updateApproved&&(updateScheduler==null||!updateScheduler.isRunning()))updateStatus.setText(message);});}).start();}
-        protected void onDestroy(){if(carMonitor!=null)carMonitor.close();if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
+        protected void onDestroy(){
+        if(updateDiscoveryPublisher!=null){updateDiscoveryPublisher.close();updateDiscoveryPublisher=null;}if(carMonitor!=null)carMonitor.close();if(updateScheduler!=null)updateScheduler.close();stopPairing();super.onDestroy();}
 }

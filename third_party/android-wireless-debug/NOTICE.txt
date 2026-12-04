@@ -1,0 +1,1 @@
+SPAKE2 and Android wireless-debugging pairing code is adapted from xswl369/android-wireless-debug, Apache License 2.0. Original source: https://github.com/xswl369/android-wireless-debug. Copyright remains with the upstream authors. CarTerminal-specific changes are maintained in this repository.

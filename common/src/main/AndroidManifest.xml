@@ -1,7 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
     <application>
         <receiver android:name="com.carterminal.common.UpdateResultReceiver"
             android:enabled="true" android:exported="false"/>
+        <provider android:name="com.carterminal.common.DiagnosticLogProvider"
+            android:authorities="${applicationId}.diagnostic-logs"
+            android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>
